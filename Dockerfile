@@ -8,11 +8,11 @@ COPY go.mod main.go ./
 RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} GOARM=${TARGETVARIANT#v} go build -trimpath -ldflags="-s -w" -o /out/caddy-admin .
 
 FROM alpine:3.20
-# docker-cli：管理 Docker 版 Caddy
 # util-linux：提供 nsenter，容器内管理宿主机 systemd 版 Caddy 时需要
-# iproute2：提供 ss，用于列出机器上监听的端口
+# iproute2：提供 ss，用于 systemd 模式列出宿主机监听端口
 # tzdata：日志时间按本地时区显示
-RUN apk add --no-cache ca-certificates docker-cli util-linux iproute2 tzdata
+# Docker 版 Caddy 直接走 /var/run/docker.sock 的 Engine API，不再需要 docker-cli
+RUN apk add --no-cache ca-certificates util-linux iproute2 tzdata
 WORKDIR /app
 COPY --from=builder /out/caddy-admin /app/caddy-admin
 COPY public /app/public
