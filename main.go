@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -72,14 +73,14 @@ type preset struct {
 }
 
 type appConfig struct {
-	Port          int           `json:"port"`
-	Host          string        `json:"host"`
-	Token         string        `json:"token"`
-	Mode          string        `json:"mode"`
-	Systemd       systemdConf   `json:"systemd"`
-	Docker        dockerConf    `json:"docker"`
-	BackupsDir    string        `json:"backupsDir"`
-	CustomPresets []preset      `json:"customPresets"`
+	Port          int         `json:"port"`
+	Host          string      `json:"host"`
+	Token         string      `json:"token"`
+	Mode          string      `json:"mode"`
+	Systemd       systemdConf `json:"systemd"`
+	Docker        dockerConf  `json:"docker"`
+	BackupsDir    string      `json:"backupsDir"`
+	CustomPresets []preset    `json:"customPresets"`
 }
 
 type logItem struct {
@@ -126,6 +127,27 @@ type backupItem struct {
 	Mtime float64 `json:"mtime"`
 }
 
+type portItem struct {
+	Proto     string `json:"proto"`
+	Addr      string `json:"addr"`
+	Port      int    `json:"port"`
+	Process   string `json:"process"`
+	Pids      string `json:"pids"`
+	Container string `json:"container,omitempty"`
+	Image     string `json:"image,omitempty"`
+	Target    string `json:"target,omitempty"`
+	State     string `json:"state,omitempty"`
+}
+
+type portsResult struct {
+	OK     bool       `json:"ok"`
+	Mode   string     `json:"mode"`
+	Source string     `json:"source"`
+	Hint   string     `json:"hint,omitempty"`
+	Ports  []portItem `json:"ports"`
+	Error  string     `json:"error,omitempty"`
+}
+
 type reqBody struct {
 	Content  string       `json:"content"`
 	Mode     string       `json:"mode"`
@@ -141,18 +163,18 @@ type reqBody struct {
 }
 
 var (
-	cfg        appConfig
-	mu         sync.Mutex
-	demoMode   bool
-	demoText   string
-	demoMtime  time.Time
-	lastAction interface{}
-	logs       = []logItem{}
+	cfg         appConfig
+	mu          sync.Mutex
+	demoMode    bool
+	demoText    string
+	demoMtime   time.Time
+	lastAction  interface{}
+	logs        = []logItem{}
 	inContainer bool
-	hostRoot   string
-	configFile string
-	staticDir  string
-	filenameRe = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	hostRoot    string
+	configFile  string
+	staticDir   string
+	filenameRe  = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 )
 
 func envOr(key, def string) string {
@@ -200,12 +222,12 @@ func initConfig() {
 	configFile = envOr("CADDY_ADMIN_CONFIG", filepath.Join(dataDir, "config.json"))
 
 	cfg = appConfig{
-		Port:       8760,
-		Host:       "0.0.0.0",
-		Mode:       "auto",
-		Systemd:    systemdConf{ConfigPath: "/etc/caddy/Caddyfile", Service: "caddy", CaddyBin: "caddy"},
-		Docker:     dockerConf{Container: "caddy", ConfigPath: "/etc/caddy/Caddyfile", HostPath: ""},
-		BackupsDir: filepath.Join(dataDir, "backups"),
+		Port:          8760,
+		Host:          "0.0.0.0",
+		Mode:          "auto",
+		Systemd:       systemdConf{ConfigPath: "/etc/caddy/Caddyfile", Service: "caddy", CaddyBin: "caddy"},
+		Docker:        dockerConf{Container: "caddy", ConfigPath: "/etc/caddy/Caddyfile", HostPath: ""},
+		BackupsDir:    filepath.Join(dataDir, "backups"),
 		CustomPresets: []preset{},
 	}
 	envPort := envOr("CADDY_ADMIN_PORT", envOr("PORT", ""))
@@ -727,7 +749,9 @@ func controlService(mode, action string) (bool, string) {
 	if action == "restart" {
 		label = "重启"
 	}
-	defer func() { lastAction = map[string]interface{}{"action": action, "mode": mode, "ok": true, "time": time.Now().UTC().Format("2006-01-02T15:04:05Z")} }()
+	defer func() {
+		lastAction = map[string]interface{}{"action": action, "mode": mode, "ok": true, "time": time.Now().UTC().Format("2006-01-02T15:04:05Z")}
+	}()
 
 	switch mode {
 	case "demo":
@@ -787,6 +811,228 @@ func controlService(mode, action string) (bool, string) {
 }
 
 /* ---------- HTTP ---------- */
+
+/* ---------- 端口监听 ---------- */
+
+func appendUnique(s []string, v string) []string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return s
+	}
+	for _, x := range s {
+		if x == v {
+			return s
+		}
+	}
+	return append(s, v)
+}
+
+func demoPorts() []portItem {
+	return []portItem{
+		{Proto: "TCP", Addr: "0.0.0.0", Port: 80, Process: "caddy", Pids: "1234"},
+		{Proto: "TCP", Addr: "0.0.0.0", Port: 443, Process: "caddy", Pids: "1234"},
+		{Proto: "TCP", Addr: "0.0.0.0", Port: 8760, Process: "caddy-admin", Pids: "1"},
+		{Proto: "TCP", Addr: "127.0.0.1", Port: 3306, Process: "mysqld", Pids: "812"},
+	}
+}
+
+func parseSSOutput(out string) []portItem {
+	items := []portItem{}
+	procRe := regexp.MustCompile(`users:\(\("([^"]+)",pid=(\d+)`)
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 5 {
+			continue
+		}
+		idx := 0
+		proto := ""
+		if f[0] == "tcp" || f[0] == "tcp6" || f[0] == "udp" || f[0] == "udp6" {
+			proto = strings.ToUpper(strings.TrimSuffix(f[0], "6"))
+			idx = 1
+		}
+		if len(f) <= idx+3 {
+			continue
+		}
+		state := strings.ToUpper(f[idx])
+		if state != "LISTEN" && state != "UNCONN" {
+			continue
+		}
+		if proto == "" {
+			lower := strings.ToLower(f[0])
+			if strings.HasPrefix(lower, "tcp") {
+				proto = "TCP"
+			} else if strings.HasPrefix(lower, "udp") {
+				proto = "UDP"
+			} else {
+				continue
+			}
+		}
+		host, portStr, err := net.SplitHostPort(f[idx+3])
+		if err != nil {
+			continue
+		}
+		port, err := strconv.Atoi(portStr)
+		if err != nil {
+			continue
+		}
+		names, pids := []string{}, []string{}
+		for _, m := range procRe.FindAllStringSubmatch(line, -1) {
+			names = appendUnique(names, m[1])
+			pids = appendUnique(pids, m[2])
+		}
+		items = append(items, portItem{
+			Proto:   proto,
+			Addr:    host,
+			Port:    port,
+			Process: strings.Join(names, "/"),
+			Pids:    strings.Join(pids, ","),
+			State:   state,
+		})
+	}
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].Port != items[j].Port {
+			return items[i].Port < items[j].Port
+		}
+		if items[i].Proto != items[j].Proto {
+			return items[i].Proto < items[j].Proto
+		}
+		return items[i].Addr < items[j].Addr
+	})
+	return items
+}
+
+func dockerPorts() ([]portItem, string, error) {
+	idsOut, err := run("docker", "ps", "-q", "--no-trunc")
+	if err != nil {
+		return nil, "", err
+	}
+	ids := strings.Fields(idsOut)
+	items := []portItem{}
+	if len(ids) == 0 {
+		return items, "", nil
+	}
+	args := append([]string{"docker", "inspect"}, ids...)
+	out, err := run(args...)
+	if err != nil {
+		return nil, "", err
+	}
+	type binding struct {
+		HostIP   string `json:"HostIp"`
+		HostPort string `json:"HostPort"`
+	}
+	type inspect struct {
+		Name   string `json:"Name"`
+		Config struct {
+			Image        string                     `json:"Image"`
+			ExposedPorts map[string]json.RawMessage `json:"ExposedPorts"`
+		} `json:"Config"`
+		State struct {
+			Status string `json:"Status"`
+		} `json:"State"`
+		HostConfig struct {
+			NetworkMode string `json:"NetworkMode"`
+		} `json:"HostConfig"`
+		NetworkSettings struct {
+			Ports map[string][]binding `json:"Ports"`
+		} `json:"NetworkSettings"`
+	}
+	var inspects []inspect
+	if err := json.Unmarshal([]byte(out), &inspects); err != nil {
+		return nil, "", err
+	}
+	for _, c := range inspects {
+		name := strings.TrimPrefix(c.Name, "/")
+		for key, bindings := range c.NetworkSettings.Ports {
+			parts := strings.SplitN(key, "/", 2)
+			proto := strings.ToUpper(parts[len(parts)-1])
+			containerPort, _ := strconv.Atoi(parts[0])
+			for _, b := range bindings {
+				hostPort, err := strconv.Atoi(b.HostPort)
+				if err != nil || hostPort <= 0 {
+					continue
+				}
+				addr := b.HostIP
+				if addr == "" || addr == "0.0.0.0" || addr == "::" {
+					addr = "0.0.0.0"
+				}
+				items = append(items, portItem{
+					Proto:     proto,
+					Addr:      addr,
+					Port:      hostPort,
+					Process:   name,
+					Pids:      "-",
+					Container: name,
+					Image:     c.Config.Image,
+					Target:    fmt.Sprintf("%d/%s", containerPort, proto),
+					State:     c.State.Status,
+				})
+			}
+			// host 网络下没有端口映射，ExposedPorts 就是宿主机端口
+			if len(bindings) == 0 && c.HostConfig.NetworkMode == "host" {
+				items = append(items, portItem{
+					Proto:     proto,
+					Addr:      "host 网络",
+					Port:      containerPort,
+					Process:   name,
+					Pids:      "-",
+					Container: name,
+					Image:     c.Config.Image,
+					Target:    fmt.Sprintf("%d/%s (host)", containerPort, proto),
+					State:     c.State.Status,
+				})
+			}
+		}
+	}
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].Port != items[j].Port {
+			return items[i].Port < items[j].Port
+		}
+		if items[i].Proto != items[j].Proto {
+			return items[i].Proto < items[j].Proto
+		}
+		return items[i].Container < items[j].Container
+	})
+	hint := "仅列出已映射到宿主机的端口；使用 host 网络的容器按 ExposedPorts 列出。"
+	return items, hint, nil
+}
+
+func listPorts(requested string) portsResult {
+	mode := resolveMode(requested)
+	r := portsResult{Mode: mode, Ports: []portItem{}}
+	if mode == "demo" && demoMode {
+		r.OK = true
+		r.Source = "演示数据"
+		r.Hint = "演示模式：这里是示例端口，不会读取真实机器。"
+		r.Ports = demoPorts()
+		return r
+	}
+	if mode == "docker" {
+		items, hint, err := dockerPorts()
+		if err != nil {
+			r.Error = err.Error()
+			return r
+		}
+		r.OK, r.Source, r.Hint, r.Ports = true, "docker ps + docker inspect", hint, items
+		return r
+	}
+	out, err := runSys("ss", "-H", "-lntup")
+	if err == nil {
+		r.OK, r.Source, r.Ports = true, "ss -lntup（宿主机）", parseSSOutput(out)
+		if inContainer && hostRoot == "" {
+			r.Hint = "当前容器未挂宿主机命名空间，只能看到容器内的进程；如需查看宿主机，请按说明开启 pid/privileged 配置。"
+		}
+		return r
+	}
+	// ss 不可用/宿主命名空间没开时，退回容器内视角
+	out2, err2 := run("ss", "-H", "-lntup")
+	if err2 == nil {
+		r.OK, r.Source, r.Ports = true, "ss -lntup（容器内）", parseSSOutput(out2)
+		r.Hint = "宿主机 ss 不可用，显示的是容器内视角：" + firstLine(out)
+		return r
+	}
+	r.Error = "读取端口失败：宿主机与容器内都找不到可用的 ss 命令（可安装 iproute2）。" + firstLine(out) + " " + firstLine(out2)
+	return r
+}
 
 func writeJSON(w http.ResponseWriter, code int, v interface{}) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -886,6 +1132,9 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case p == "/api/status" && r.Method == http.MethodGet:
 		writeJSON(w, 200, getStatus(r.URL.Query().Get("mode")))
+
+	case p == "/api/ports" && r.Method == http.MethodGet:
+		writeJSON(w, 200, listPorts(r.URL.Query().Get("mode")))
 
 	case p == "/api/config" && r.Method == http.MethodGet:
 		m := mode()
