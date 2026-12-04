@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caddy 配置管理</title>
+<style>
+:root{
+  --bg:#f4f7fb; --panel:#ffffff; --line:#e4e9f2; --line-soft:#eef2f7;
+  --text:#1e293b; --muted:#64748b; --faint:#94a3b8;
+  --blue:#2563eb; --blue-dark:#1d4ed8; --blue-soft:#eff6ff;
+  --green:#059669; --green-soft:#ecfdf5;
+  --red:#dc2626; --red-soft:#fef2f2;
+  --amber:#d97706; --amber-soft:#fffbeb;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.045);
+  --radius:12px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.ico{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* 登录 */
+#loginView{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(900px 500px at 50% -10%,#dbeafe 0%,#f4f7fb 60%)}
+.login-card{width:100%;max-width:400px;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:34px}
+.brand{display:flex;align-items:center;gap:11px;margin-bottom:24px}
+.brand-mark{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;letter-spacing:-.5px}
+.brand h1{font-size:19px;margin:0;letter-spacing:-.2px}
+.brand p{margin:1px 0 0;color:var(--muted);font-size:12px}
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:16px}
+.field label{font-size:12px;font-weight:600;color:var(--muted)}
+input,select,textarea{background:#fff;border:1px solid #dbe2ec;border-radius:8px;padding:9px 11px;color:var(--text);outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+.hint{font-size:12px;color:var(--faint);line-height:1.6}
+.err{color:var(--red);font-size:12px;min-height:18px}
+
+/* 布局 */
+#appView{height:100vh;display:flex;flex-direction:column}
+.topbar{height:58px;flex:none;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:0 20px}
+.topbar .brand{margin:0}
+.topbar .brand-mark{width:30px;height:30px;border-radius:8px;font-size:14px}
+.topbar .brand h1{font-size:15px}
+.topbar .spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fbfcfe;border-radius:999px;padding:4px 10px;font-size:12px;color:var(--muted);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none}
+.dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(5,150,105,.12)}
+.dot.off{background:var(--red);box-shadow:0 0 0 3px rgba(220,38,38,.1)}
+.dot.warn{background:var(--amber);box-shadow:0 0 0 3px rgba(217,119,6,.12)}
+.layout{flex:1;display:flex;min-height:0}
+.sidebar{width:296px;flex:none;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:16px}
+.sidebar section{margin-bottom:22px}
+.side-title{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--muted);margin-bottom:10px}
+.side-title button{border:0;background:none;color:var(--blue);font-size:12px;padding:2px 4px;border-radius:5px}
+.side-title button:hover{background:var(--blue-soft)}
+.env-card{border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:#fcfdff}
+.env-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0}
+.env-row span:first-child{color:var(--muted);flex:none}
+.env-row span:last-child{text-align:right;word-break:break-all;color:var(--text);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px}
+select{width:100%;padding:7px 9px;font-size:13px}
+.side-actions{display:flex;gap:6px;margin-top:10px}
+.side-actions .btn{flex:1;justify-content:center}
+
+/* 按钮 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #dbe2ec;background:#fff;color:var(--text);border-radius:8px;padding:7px 11px;font-size:12.5px;font-weight:500;white-space:nowrap;transition:all .15s}
+.btn:hover{border-color:#bfcbdb;background:#f8fafc}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{background:var(--blue-dark);border-color:var(--blue-dark)}
+.btn.soft{background:var(--blue-soft);border-color:#dbeafe;color:var(--blue-dark)}
+.btn.success{background:var(--green);border-color:var(--green);color:#fff}
+.btn.success:hover{background:#047857}
+.btn.danger{color:var(--red);border-color:#fecaca}
+.btn.danger:hover{background:var(--red-soft)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{background:#f1f5f9;color:var(--text)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.icon-btn{border:0;background:none;color:var(--muted);border-radius:6px;padding:5px;display:inline-flex;align-items:center;justify-content:center}
+.icon-btn:hover{background:#f1f5f9;color:var(--text)}
+
+/* 预设 */
+.preset-search{position:relative;margin-bottom:8px}
+.preset-search .ico{position:absolute;left:10px;top:9px;color:var(--faint)}
+.preset-search input{width:100%;padding-left:32px;font-size:12.5px}
+.domain-row{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+.domain-row span{font-size:11px;color:var(--muted);white-space:nowrap}
+.domain-row input{width:100%;font-size:12px;padding:6px 8px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.group{margin-bottom:12px}
+.group summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);padding:5px 2px;list-style:none;display:flex;align-items:center;gap:6px}
+.group summary::-webkit-details-marker{display:none}
+.group summary::before{content:"";width:5px;height:5px;border-right:1.5px solid var(--faint);border-bottom:1.5px solid var(--faint);transform:rotate(-45deg);transition:transform .15s}
+.group[open] summary::before{transform:rotate(45deg)}
+.preset{display:block;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:8px;padding:7px 8px;margin-bottom:3px;transition:all .12s}
+.preset:hover{background:var(--blue-soft);border-color:#dbeafe}
+.preset b{display:block;font-size:12.5px;font-weight:600;color:var(--text)}
+.preset small{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+.preset .pdel{float:right;color:var(--faint);font-size:11px;padding:0 3px}
+.preset .pdel:hover{color:var(--red)}
+.empty{font-size:12px;color:var(--faint);padding:8px 2px}
+
+/* 主区 */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:11px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.toolbar .sep{width:1px;height:20px;background:var(--line);margin:0 3px}
+.fileinfo{display:flex;flex-direction:column;min-width:0;margin-right:auto}
+.fileinfo .p{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.fileinfo .m{font-size:11px;color:var(--faint)}
+.editor-wrap{flex:1;display:flex;min-height:0;margin:16px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;box-shadow:var(--shadow);overflow:hidden}
+.gutter{flex:none;width:54px;background:#f8fafc;border-right:1px solid var(--line-soft);color:#a3b0c2;text-align:right;padding:14px 10px 14px 0;font:12px/22px ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;overflow:hidden;user-select:none}
+#editor{flex:1;min-width:0;border:0;border-radius:0;box-shadow:none!important;padding:14px 18px;resize:none;outline:none;background:#fff;color:#243247;font:12.5px/22px ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;tab-size:4;white-space:pre;overflow:auto}
+.statusbar{display:flex;align-items:center;gap:18px;padding:0 20px 14px;font-size:11.5px;color:var(--muted)}
+.statusbar .spacer{flex:1}
+.badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 8px;background:#f1f5f9;color:var(--muted);font-size:11px}
+.badge.dirty{background:var(--amber-soft);color:var(--amber)}
+.badge.clean{background:var(--green-soft);color:var(--green)}
+
+/* 弹窗 */
+.modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.42);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.modal{width:100%;max-width:520px;max-height:86vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(15,23,42,.22);overflow:hidden}
+.modal.wide{max-width:940px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--line)}
+.modal-head h3{margin:0;font-size:15px}
+.modal-body{padding:18px;overflow:auto;font-size:13px}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 18px;border-top:1px solid var(--line);background:#fbfcfe}
+.modal .field{margin-bottom:14px}
+.modal textarea{width:100%;min-height:160px;resize:vertical;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+.modal .hint{margin:0}
+pre.output{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px;white-space:pre-wrap;word-break:break-all;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#334155;margin:0;max-height:45vh;overflow:auto}
+.check{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:8px;cursor:pointer}
+.check input{width:15px;height:15px;accent-color:var(--blue)}
+
+/* 对比 */
+.diff-summary{display:flex;gap:8px;margin-bottom:12px}
+.stat{border-radius:8px;padding:6px 10px;font-size:12px;background:#f1f5f9;color:var(--muted)}
+.stat.add{background:var(--green-soft);color:var(--green)}
+.stat.del{background:var(--red-soft);color:var(--red)}
+.diff{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:52vh}
+.diff-col{background:#fff;min-width:0}
+.diff-head{position:sticky;top:0;background:#f8fafc;padding:6px 10px;font-size:11px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line)}
+.dl{display:flex;gap:9px;padding:1px 8px;font:11.5px/19px ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+.dl .ln{width:28px;flex:none;text-align:right;color:#b2bdcc;user-select:none}
+.dl code{white-space:pre;font:inherit;color:#334155}
+.dl.add{background:#ecfdf5}.dl.add code{color:#047857}
+.dl.del{background:#fef2f2}.dl.del code{color:#b91c1c}
+
+/* 列表 */
+.list-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:7px}
+.list-row .grow{flex:1;min-width:0}
+.list-row .name{font-size:12.5px;font-weight:600;font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+.list-row .meta{font-size:11px;color:var(--faint)}
+.log-row{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:12px}
+.log-row time{color:var(--faint);font-family:ui-monospace,Consolas,monospace;font-size:11px;flex:none}
+.log-row .lv{font-weight:700;flex:none;width:38px}
+.lv.error{color:var(--red)}.lv.warn{color:var(--amber)}.lv.info{color:var(--blue)}
+
+/* 提示 */
+#toastRoot{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:80}
+.toast{background:#1e293b;color:#fff;border-radius:9px;padding:10px 14px;font-size:12.5px;box-shadow:0 10px 30px rgba(15,23,42,.25);max-width:460px;white-space:pre-wrap;animation:slide .2s ease-out}
+.toast.success{background:#047857}.toast.error{background:#b91c1c}.toast.warn{background:#b45309}
+@keyframes slide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+@media(max-width:900px){
+  .sidebar{width:240px;padding:12px}
+  .toolbar{padding:9px 10px}
+  .fileinfo{width:100%;margin-bottom:4px}
+  .statusbar{flex-wrap:wrap;gap:8px}
+}
+@media(max-width:650px){
+  .layout{flex-direction:column}
+  .sidebar{width:100%;max-height:38vh;border-right:0;border-bottom:1px solid var(--line)}
+  .diff{grid-template-columns:1fr}
+  .topbar .chip{display:none}
+}
+</style>
+</head>
+<body>
+
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+  <symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6"/><path d="M20 4v7h-7"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M10 12h4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-diff" viewBox="0 0 24 24"><path d="M12 3v18M5 8h6M5 16h6M15 8h4M15 16h4"/></symbol>
+  <symbol id="i-setting" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2.1 2.1-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21h-3v-.1a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06-2.1-2.1.06-.06A1.7 1.7 0 0 0 6.6 15a1.7 1.7 0 0 0-1.55-1H5v-3h.1a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06 2.1-2.1.06.06A1.7 1.7 0 0 0 10 6.4a1.7 1.7 0 0 0 1-1.55V5h3v.1a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06 2.1 2.1-.06.06A1.7 1.7 0 0 0 19.6 10v.1a1.7 1.7 0 0 0 1.55 1H21v3h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8-8 2 2-2 2 1.5 1.5-2.5 2.5-1.5-1.5-2.5 2.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+</svg>
+
+<div id="loginView">
+  <div class="login-card">
+    <div class="brand"><div class="brand-mark">C</div><div><h1>Caddy 配置管理</h1><p>可视化编辑 · 验证 · 备份 · 重载</p></div></div>
+    <div class="field"><label for="loginToken">访问令牌</label><input id="loginToken" type="password" autocomplete="off" placeholder="请输入服务端启动时打印的令牌"></div>
+    <div class="err" id="loginErr"></div>
+    <button class="btn primary" id="loginBtn" style="width:100%;padding:10px">进入管理界面</button>
+    <p class="hint" style="margin-top:16px">令牌在服务端控制台首次启动时生成，保存在 <code>config.json</code> 中。</p>
+  </div>
+</div>
+
+<div id="appView" hidden>
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">C</div><h1>Caddy 配置管理</h1></div>
+    <div class="chip"><i class="dot" id="runDot"></i><span id="runText">检测中</span></div>
+    <div class="chip" id="versionChip">版本 —</div>
+    <div class="spacer"></div>
+    <button class="btn ghost" id="logBtn"><svg class="ico"><use href="#i-list"/></svg>操作记录</button>
+    <button class="btn ghost" id="refreshBtn"><svg class="ico"><use href="#i-refresh"/></svg>刷新</button>
+    <button class="btn ghost" id="logoutBtn"><svg class="ico"><use href="#i-out"/></svg>退出</button>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <section>
+        <div class="side-title"><span>运行环境</span><button id="settingsBtn">设置</button></div>
+        <div class="env-card">
+          <select id="modeSelect" title="安装方式">
+            <option value="auto">自动识别</option>
+            <option value="systemd">Linux 安装（systemd）</option>
+            <option value="docker">Docker 安装</option>
+            <option value="demo" hidden>演示模式</option>
+          </select>
+          <div style="height:8px"></div>
+          <div class="env-row"><span>配置文件</span><span id="envPath">—</span></div>
+          <div class="env-row"><span>读取方式</span><span id="envSource">—</span></div>
+          <div class="env-row"><span>服务状态</span><span id="envStatus">—</span></div>
+          <div class="env-row"><span>版本</span><span id="envVersion">—</span></div>
+          <div class="side-actions"><button class="btn" id="redetectBtn"><svg class="ico"><use href="#i-refresh"/></svg>重新检测</button></div>
+        </div>
+      </section>
+
+      <section>
+        <div class="side-title"><span>常用预设</span><button id="customPresetBtn"><svg class="ico" style="width:12px;height:12px"><use href="#i-plus"/></svg>自定义</button></div>
+        <div class="preset-search"><svg class="ico"><use href="#i-search"/></svg><input id="presetSearch" placeholder="搜索预设名称 / 说明"></div>
+        <div class="domain-row"><span>域名替换</span><input id="domainInput" placeholder="example.com"></div>
+        <div id="presetList"></div>
+      </section>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar">
+        <div class="fileinfo"><div class="p" id="pathInfo">尚未读取配置</div><div class="m" id="mtimeInfo">点击右侧「读取配置」加载服务器上的 Caddyfile</div></div>
+        <button class="btn" id="readBtn" title="重新读取服务器上的配置"><svg class="ico"><use href="#i-refresh"/></svg>读取</button>
+        <button class="btn" id="verifyBtn" title="不写入文件，只检查语法"><svg class="ico"><use href="#i-check"/></svg>验证</button>
+        <button class="btn" id="diffBtn" title="对比编辑器与服务器上的当前配置"><svg class="ico"><use href="#i-diff"/></svg>对比</button>
+        <div class="sep"></div>
+        <button class="btn primary" id="saveBtn"><svg class="ico"><use href="#i-save"/></svg>保存</button>
+        <button class="btn success" id="saveReloadBtn"><svg class="ico"><use href="#i-reload"/></svg>保存并重载</button>
+        <button class="btn" id="reloadBtn" title="不写入文件，仅重载当前配置">重载</button>
+        <button class="btn" id="restartBtn" title="重启 Caddy 服务/容器">重启</button>
+        <div class="sep"></div>
+        <button class="btn" id="hashBtn" title="生成 basic_auth 用的密码哈希"><svg class="ico"><use href="#i-key"/></svg>密码哈希</button>
+        <button class="btn" id="backupBtn" title="立即备份当前配置"><svg class="ico"><use href="#i-archive"/></svg>备份</button>
+        <button class="btn" id="historyBtn" title="查看并恢复历史备份"><svg class="ico"><use href="#i-clock"/></svg>历史</button>
+      </div>
+      <div class="editor-wrap">
+        <div class="gutter" id="gutter">1</div>
+        <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="点击「读取配置」加载 Caddyfile，或直接在下方粘贴内容…"></textarea>
+      </div>
+      <div class="statusbar">
+        <span id="dirtyInfo" class="badge clean">未修改</span>
+        <span id="lineInfo">1 行</span>
+        <span id="charInfo">0 字符</span>
+        <span class="spacer"></span>
+        <span>Caddyfile · 编辑器内按 Tab 缩进</span>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="toastRoot"></div>
+<div id="modalRoot"></div>
+
+<script>
+'use strict';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ico = name => `<svg class="ico"><use href="#i-${name}"/></svg>`;
+
+let token = localStorage.getItem('caddy_admin_token') || '';
+let status = null;
+let original = '';
+let dirty = false;
+let customPresets = [];
+
+const BUILTIN_PRESETS = [
+  { id:'static', name:'静态网站', group:'站点', desc:'域名 + root + file_server', code:`example.com {\n    root * /var/www/html\n    file_server\n}` },
+  { id:'spa', name:'单页应用 SPA', group:'站点', desc:'刷新子路径回落到 index.html', code:`example.com {\n    root * /var/www/spa\n    try_files {path} /index.html\n    file_server\n}` },
+  { id:'multi', name:'多域名同站点', group:'站点', desc:'多个域名指向同一站点', code:`example.com, www.example.com {\n    root * /var/www/html\n    file_server\n}` },
+  { id:'proxy', name:'反向代理', group:'代理', desc:'整站转发到本地服务（含 WebSocket）', code:`example.com {\n    reverse_proxy 127.0.0.1:8080\n}` },
+  { id:'pathproxy', name:'路径分流代理', group:'代理', desc:'/api/* 走后端，其余走静态文件', code:`example.com {\n    handle /api/* {\n        reverse_proxy 127.0.0.1:8080\n    }\n\n    handle {\n        root * /var/www/html\n        file_server\n    }\n}` },
+  { id:'upstreams', name:'多 upstream 负载均衡', group:'代理', desc:'多节点 + 健康检查', code:`example.com {\n    reverse_proxy 10.0.0.1:8080 10.0.0.2:8080 {\n        health_uri /health\n        health_interval 10s\n        lb_policy round_robin\n    }\n}` },
+  { id:'https', name:'自动 HTTPS / 邮箱', group:'安全', desc:'全局块：ACME 通知邮箱，需放在文件最顶部', top:true, code:`{\n    email admin@example.com\n}` },
+  { id:'redirect', name:'HTTP 跳转 HTTPS', group:'安全', desc:'80 端口 301 到 https', code:`http://example.com {\n    redir https://example.com{uri} permanent\n}` },
+  { id:'www', name:'www 跳转主域', group:'安全', desc:'www 域 301 到主域', code:`www.example.com {\n    redir https://example.com{uri} permanent\n}` },
+  { id:'auth', name:'Basic Auth', group:'安全', desc:'目录密码保护，哈希用「密码哈希」按钮生成', code:`example.com {\n    basic_auth /admin/* {\n        admin HASHED_PASSWORD\n    }\n}` },
+  { id:'ip', name:'IP 白名单', group:'安全', desc:'仅允许指定网段访问', code:`example.com {\n    @denied not remote_ip 127.0.0.1 192.168.0.0/16 10.0.0.0/8\n    respond @denied 403\n}` },
+  { id:'security', name:'安全响应头', group:'安全', desc:'常用安全 header 片段', code:`header {\n    X-Content-Type-Options nosniff\n    X-Frame-Options SAMEORIGIN\n    Referrer-Policy strict-origin-when-cross-origin\n}` },
+  { id:'cors', name:'CORS 跨域', group:'安全', desc:'允许跨域请求', code:`header {\n    Access-Control-Allow-Origin *\n    Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS"\n    Access-Control-Allow-Headers "Content-Type, Authorization"\n}` },
+  { id:'encode', name:'压缩 gzip/zstd', group:'性能', desc:'启用响应压缩', code:`encode zstd gzip` },
+  { id:'cache', name:'静态资源缓存', group:'性能', desc:'JS/CSS/图片长缓存并禁用 TLS（Match）', code:`@cache path *.js *.css *.png *.jpg *.jpeg *.webp *.svg\nheader @cache Cache-Control "public, max-age=31536000, immutable"` },
+  { id:'log', name:'访问日志 + 轮转', group:'日志', desc:'写文件并按大小滚动', code:`log {\n    output file /var/log/caddy/access.log {\n        roll_size 10mb\n        roll_keep 5\n        roll_local_time\n    }\n}` },
+  { id:'errors', name:'自定义 404', group:'日志', desc:'404 指向站点内 404.html', code:`handle_errors {\n    @404 expression \`{http.error.status_code} == 404\`\n    rewrite @404 /404.html\n    file_server\n}` },
+  { id:'gzipcache', name:'仅 API 关闭压缩', group:'性能', desc:'对 SSE / 大文件跳过压缩', code:`@nocompress path /api/stream/*\nencode zstd gzip {\n    skip @nocompress\n}` }
+];
+
+/* ---------- 基础请求 ---------- */
+async function api(path, options = {}) {
+  const res = await fetch('/api/' + path, {
+    method: options.method || 'GET',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    body: options.body ? JSON.stringify(options.body) : undefined
+  });
+  let data = {};
+  try { data = await res.json(); } catch (_) {}
+  if (!res.ok || data.error) throw new Error(data.error || data.detail || ('请求失败 HTTP ' + res.status));
+  return data;
+}
+
+function toast(msg, type = 'info', ms = 3800) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  $('toastRoot').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 260); }, ms);
+}
+
+function openModal(title, bodyHtml, footHtml, wide = false) {
+  closeModal();
+  const wrap = document.createElement('div');
+  wrap.className = 'modal-mask';
+  wrap.innerHTML = `<div class="modal${wide ? ' wide' : ''}"><div class="modal-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="关闭"><span style="font-size:20px;line-height:1">&times;</span></button></div><div class="modal-body">${bodyHtml}</div>${footHtml ? `<div class="modal-foot">${footHtml}</div>` : ''}</div>`;
+  wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) closeModal(); });
+  $('modalRoot').appendChild(wrap);
+  return wrap;
+}
+function closeModal() { $('modalRoot').innerHTML = ''; }
+
+function showError(title, e) {
+  const detail = (e && (e.detail || e.message)) || String(e);
+  openModal(title, `<pre class="output">${esc(detail)}</pre>`, `<button class="btn" data-close>关闭</button>`, false);
+}
+
+/* ---------- 登录 / 启动 ---------- */
+async function bootstrap() {
+  await loadStatus();
+  $('appView').hidden = false;
+  $('loginView').hidden = true;
+  try { await loadConfig(true); } catch (e) { toast('读取配置失败：' + e.message, 'error', 6000); }
+}
+
+$('loginBtn').addEventListener('click', async () => {
+  const t = $('loginToken').value.trim();
+  $('loginErr').textContent = '';
+  if (!t) { $('loginErr').textContent = '请输入令牌'; return; }
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: t })
+    });
+    const data = await res.json();
+    if (!data.ok) { $('loginErr').textContent = '令牌不正确'; return; }
+    token = t;
+    localStorage.setItem('caddy_admin_token', t);
+    await bootstrap();
+  } catch (e) { $('loginErr').textContent = '连接失败：' + e.message; }
+});
+$('loginToken').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+
+fetch('/api/health').then(r => r.json()).then(d => { if (d.demo) $('loginToken').value = 'demo'; }).catch(() => {});
+
+$('logoutBtn').addEventListener('click', () => {
+  localStorage.removeItem('caddy_admin_token');
+  token = '';
+  $('appView').hidden = true;
+  $('loginView').hidden = false;
+  $('loginToken').value = '';
+});
+
+/* ---------- 状态与配置 ---------- */
+async function loadStatus() {
+  status = await api('status');
+  customPresets = (status.settings && status.settings.customPresets) || [];
+  renderStatus();
+  renderPresets();
+}
+
+function renderStatus() {
+  const sel = $('modeSelect');
+  const demoOpt = sel.querySelector('option[value="demo"]');
+  demoOpt.hidden = !status.demo;
+  sel.value = status.mode;
+  $('envPath').textContent = status.path || '—';
+  $('envSource').textContent = status.source || '—';
+  $('envVersion').textContent = status.version || '未检测到';
+  $('envStatus').textContent = status.active || '—';
+  $('versionChip').textContent = '版本 ' + (status.version || '—');
+  const up = /^(active|running|up|demo)$/i.test(String(status.active || '').trim().split(/\s+/)[0]);
+  $('runDot').className = 'dot ' + (up ? 'on' : (/^(inactive|exited|not found|unsupported)$/i.test(String(status.active)) ? 'off' : 'warn'));
+  $('runText').textContent = status.mode === 'docker' ? 'Docker' : status.mode === 'demo' ? '演示模式' : 'Linux 安装';
+}
+
+async function loadConfig(silent) {
+  if (dirty && !silent && !confirm('编辑器有未保存的修改，重新读取会丢弃。确定继续？')) return;
+  const c = await api('config');
+  original = c.content;
+  $('editor').value = c.content;
+  $('pathInfo').textContent = c.path;
+  $('mtimeInfo').textContent = `读取方式：${c.source} · 大小 ${c.size} B · 修改于 ${new Date(c.mtime).toLocaleString('zh-CN')}`;
+  dirty = false;
+  updateStats();
+  if (!silent) toast('已读取服务器上的 Caddyfile', 'success');
+}
+
+function updateStats() {
+  const v = $('editor').value;
+  const lines = v.split('\n').length;
+  $('gutter').textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
+  $('lineInfo').textContent = lines + ' 行';
+  $('charInfo').textContent = v.length + ' 字符';
+  dirty = v !== original;
+  $('dirtyInfo').textContent = dirty ? '有未保存修改' : '与服务器一致';
+  $('dirtyInfo').className = 'badge ' + (dirty ? 'dirty' : 'clean');
+}
+$('editor').addEventListener('input', updateStats);
+$('editor').addEventListener('scroll', () => { $('gutter').scrollTop = $('editor').scrollTop; });
+$('editor').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  e.preventDefault();
+  const el = $('editor'), s = el.selectionStart, t = el.selectionEnd;
+  el.value = el.value.slice(0, s) + '\t' + el.value.slice(t);
+  el.selectionStart = el.selectionEnd = s + 1;
+  updateStats();
+});
+
+$('readBtn').addEventListener('click', async () => { try { await loadConfig(false); } catch (e) { showError('读取失败', e); } });
+$('refreshBtn').addEventListener('click', async () => { try { await loadStatus(); toast('状态已刷新', 'success'); } catch (e) { showError('刷新失败', e); } });
+$('redetectBtn').addEventListener('click', async () => { try { await loadStatus(); toast('环境已重新检测', 'success'); } catch (e) { showError('检测失败', e); } });
+$('modeSelect').addEventListener('change', async () => {
+  try {
+    await api('settings', { method: 'POST', body: { mode: $('modeSelect').value } });
+    await loadStatus();
+    await loadConfig(true);
+    toast('已切换运行模式', 'success');
+  } catch (e) { showError('切换模式失败', e); }
+});
+
+/* ---------- 预设 ---------- */
+function renderPresets() {
+  const all = BUILTIN_PRESETS.concat(customPresets.map(p => ({ ...p, custom: true })));
+  const q = $('presetSearch').value.trim().toLowerCase();
+  const matched = all.filter(p => !q || (p.name + ' ' + (p.desc || '') + ' ' + p.code).toLowerCase().includes(q));
+  const groups = {};
+  matched.forEach(p => { (groups[p.group || '其他'] = groups[p.group || '其他'] || []).push(p); });
+  const order = ['站点', '代理', '安全', '性能', '日志', '自定义', '全局'];
+  const keys = Object.keys(groups).sort((a, b) => {
+    const ia = order.indexOf(a), ib = order.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  $('presetList').innerHTML = keys.length ? keys.map(g => `
+    <details class="group" open><summary>${esc(g)} · ${groups[g].length}</summary>
+      ${groups[g].map(p => `<button class="preset" data-preset="${esc(p.id)}" title="点击插入到光标位置">${p.custom ? `<span class="pdel" data-del="${esc(p.id)}" title="删除预设">删除</span>` : ''}<b>${esc(p.name)}</b><small>${esc(p.desc || '')}</small></button>`).join('')}
+    </details>`).join('') : '<div class="empty">没有匹配的预设</div>';
+}
+$('presetSearch').addEventListener('input', renderPresets);
+
+function applyDomain(code) {
+  const d = $('domainInput').value.trim();
+  return d ? code.split('example.com').join(d) : code;
+}
+
+function insertPreset(p) {
+  const ta = $('editor');
+  const text = applyDomain(p.code);
+  if (p.top) {
+    ta.value = text.replace(/\n*$/, '\n\n') + ta.value;
+    ta.selectionStart = ta.selectionEnd = 0;
+  } else {
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    const before = ta.value.slice(0, s), after = ta.value.slice(e);
+    const lead = before && !before.endsWith('\n') ? '\n' : '';
+    const tail = after && !after.startsWith('\n') ? '\n' : '';
+    const middle = before + lead + text + tail;
+    ta.value = middle + after;
+    ta.selectionStart = ta.selectionEnd = middle.length;
+  }
+  ta.focus();
+  updateStats();
+  toast(`已插入预设：${p.name}`, 'success', 2200);
+}
+
+$('presetList').addEventListener('click', async e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    e.stopPropagation();
+    customPresets = customPresets.filter(p => p.id !== del.dataset.del);
+    try { await api('presets', { method: 'POST', body: { presets: customPresets } }); renderPresets(); toast('预设已删除', 'success'); }
+    catch (err) { showError('删除失败', err); }
+    return;
+  }
+  const btn = e.target.closest('[data-preset]');
+  if (!btn) return;
+  const p = BUILTIN_PRESETS.concat(customPresets).find(x => x.id === btn.dataset.preset);
+  if (p) insertPreset(p);
+});
+
+$('customPresetBtn').addEventListener('click', () => {
+  const body = `
+    ${customPresets.length ? customPresets.map(p => `<div class="list-row"><div class="grow"><div class="name">${esc(p.name)}</div><div class="meta">${esc(p.group || '自定义')} · ${esc(p.desc || '')}</div></div><button class="btn danger" data-del="${esc(p.id)}">删除</button></div>`).join('') : '<p class="hint" style="margin:0 0 14px">还没有自定义预设。在下方添加常用片段，之后可一键插入。</p>'}
+    <div style="height:1px;background:var(--line);margin:16px 0"></div>
+    <div class="field"><label>名称</label><input id="cpName" placeholder="例如：内部系统反向代理"></div>
+    <div class="field"><label>分组</label><input id="cpGroup" placeholder="自定义" value="自定义"></div>
+    <div class="field"><label>说明</label><input id="cpDesc" placeholder="一句话说明用途"></div>
+    <div class="field"><label>Caddyfile 片段</label><textarea id="cpCode" placeholder="example.com {\n    reverse_proxy 127.0.0.1:8080\n}"></textarea></div>`;
+  const m = openModal('自定义预设', body, `<button class="btn" data-close>关闭</button><button class="btn primary" id="cpAdd">添加预设</button>`);
+  m.querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', async () => {
+    customPresets = customPresets.filter(p => p.id !== btn.dataset.del);
+    try { await api('presets', { method: 'POST', body: { presets: customPresets } }); renderPresets(); closeModal(); $('customPresetBtn').click(); toast('预设已删除', 'success'); }
+    catch (err) { showError('删除失败', err); }
+  }));
+  m.querySelector('#cpAdd').addEventListener('click', async () => {
+    const p = {
+      id: 'c' + Date.now().toString(36),
+      name: m.querySelector('#cpName').value.trim(),
+      group: m.querySelector('#cpGroup').value.trim() || '自定义',
+      desc: m.querySelector('#cpDesc').value.trim(),
+      code: m.querySelector('#cpCode').value
+    };
+    if (!p.name || !p.code.trim()) { toast('名称和片段不能为空', 'warn'); return; }
+    customPresets.push(p);
+    try { await api('presets', { method: 'POST', body: { presets: customPresets } }); renderPresets(); closeModal(); toast('预设已添加', 'success'); }
+    catch (err) { customPresets.pop(); showError('保存失败', err); }
+  });
+});
+
+/* ---------- 对比 / 保存 / 控制 ---------- */
+function makeDiff(a, b) {
+  const A = String(a).split('\n'), B = String(b).split('\n');
+  if (A.length * B.length > 4000000) return { tooLarge: true };
+  const n = A.length, m = B.length;
+  const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+    dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  }
+  const left = [], right = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (A[i] === B[j]) { left.push({ t: A[i], k: '', n: i + 1 }); right.push({ t: B[j], k: '', n: j + 1 }); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { left.push({ t: A[i], k: 'del', n: i + 1 }); i++; }
+    else { right.push({ t: B[j], k: 'add', n: j + 1 }); j++; }
+  }
+  while (i < n) { left.push({ t: A[i], k: 'del', n: ++i }); }
+  while (j < m) { right.push({ t: B[j], k: 'add', n: ++j }); }
+  return { left, right };
+}
+
+function renderDiff(diff) {
+  const col = (rows, title) => `<div class="diff-col"><div class="diff-head">${title}</div>${rows.map(r => `<div class="dl ${r.k}"><span class="ln">${r.n}</span><code>${esc(r.t) || ' '}</code></div>`).join('')}</div>`;
+  return `<div class="diff">${col(diff.left, '服务器当前配置')}${col(diff.right, '编辑器内容')}</div>`;
+}
+
+$('diffBtn').addEventListener('click', () => {
+  const diff = makeDiff(original, $('editor').value);
+  if (diff.tooLarge) { toast('文件过大，无法生成对比', 'warn'); return; }
+  const adds = diff.right.filter(r => r.k === 'add').length;
+  const dels = diff.left.filter(r => r.k === 'del').length;
+  openModal('配置对比', `<div class="diff-summary"><span class="stat add">+ ${adds} 行新增</span><span class="stat del">− ${dels} 行删除</span></div>${renderDiff(diff)}`, `<button class="btn" data-close>关闭</button>`, true);
+});
+
+async function doSave(reload) {
+  if ($('editor').value === original) { toast('内容没有变化，无需保存', 'info'); return; }
+  const diff = makeDiff(original, $('editor').value);
+  const adds = diff.tooLarge ? '?' : diff.right.filter(r => r.k === 'add').length;
+  const dels = diff.tooLarge ? '?' : diff.left.filter(r => r.k === 'del').length;
+  const body = `
+    <p style="margin:0 0 12px">将写入 <code style="font-size:12px">${esc(status.path)}</code></p>
+    <div class="diff-summary"><span class="stat add">+ ${adds} 行</span><span class="stat del">− ${dels} 行</span></div>
+    <label class="check"><input type="checkbox" id="svBackup" checked>写入前备份当前配置</label>
+    <label class="check"><input type="checkbox" id="svReload" ${reload ? 'checked' : ''}>写入后${status.mode === 'docker' ? '发送 USR1 重载（不中断容器）' : '执行 systemctl reload'}</label>
+    <p class="hint">保存前会先用 <code>caddy validate</code> 检查语法，验证失败则不会写入文件。</p>`;
+  const m = openModal('确认保存', body, `<button class="btn" data-close>取消</button><button class="btn primary" id="svGo">确认保存</button>`);
+  m.querySelector('#svGo').addEventListener('click', async () => {
+    const btn = m.querySelector('#svGo');
+    btn.disabled = true; btn.textContent = '保存中…';
+    try {
+      const res = await api('save', {
+        method: 'POST',
+        body: {
+          content: $('editor').value,
+          mode: status.mode,
+          backup: m.querySelector('#svBackup').checked,
+          reload: m.querySelector('#svReload').checked
+        }
+      });
+      original = $('editor').value;
+      updateStats();
+      closeModal();
+      toast(`已保存${res.backup ? '，备份：' + res.backup : ''}`, 'success', 5000);
+      await loadStatus();
+      if (res.action && !res.action.ok) showError('配置已保存，但重载失败', res.action.output);
+    } catch (e) { btn.disabled = false; btn.textContent = '确认保存'; showError('保存失败', e); }
+  });
+}
+$('saveBtn').addEventListener('click', () => doSave(false));
+$('saveReloadBtn').addEventListener('click', () => doSave(true));
+
+async function doAction(action) {
+  const name = action === 'reload' ? '重载' : '重启';
+  const detail = status.mode === 'docker'
+    ? (action === 'reload' ? '向容器发送 USR1 信号，Caddy 热重载配置，不中断服务。' : '执行 docker restart，容器会短暂中断。')
+    : (action === 'reload' ? '执行 systemctl reload；若服务不支持则自动改为 restart。' : '执行 systemctl restart，服务会短暂中断。');
+  const m = openModal(`确认${name} Caddy`, `<p style="margin:0">${esc(detail)}</p>`, `<button class="btn" data-close>取消</button><button class="btn ${action === 'restart' ? 'danger' : 'primary'}" id="acGo">确认${name}</button>`);
+  m.querySelector('#acGo').addEventListener('click', async () => {
+    try {
+      const res = await api('action', { method: 'POST', body: { mode: status.mode, action } });
+      closeModal();
+      toast(res.ok ? `${name}完成` : `${name}失败：${res.output}`, res.ok ? 'success' : 'error', 5500);
+      await loadStatus();
+    } catch (e) { showError(`${name}失败`, e); }
+  });
+}
+$('reloadBtn').addEventListener('click', () => doAction('reload'));
+$('restartBtn').addEventListener('click', () => doAction('restart'));
+
+$('verifyBtn').addEventListener('click', async () => {
+  try {
+    const res = await api('validate', { method: 'POST', body: { content: $('editor').value, mode: status.mode } });
+    openModal(res.ok ? '配置验证通过' : '配置验证失败', `<pre class="output">${esc(res.output)}</pre>`, `<button class="btn" data-close>关闭</button>`);
+  } catch (e) { showError('验证请求失败', e); }
+});
+
+/* ---------- 备份 / 历史 ---------- */
+$('backupBtn').addEventListener('click', async () => {
+  try { const r = await api('backup', { method: 'POST', body: { mode: status.mode } }); toast('已备份：' + r.backup, 'success', 5000); }
+  catch (e) { showError('备份失败', e); }
+});
+
+$('historyBtn').addEventListener('click', async () => {
+  try {
+    const r = await api('backups');
+    const body = r.files.length ? r.files.map(f => `
+      <div class="list-row"><div class="grow"><div class="name">${esc(f.name)}</div><div class="meta">${(f.size / 1024).toFixed(1)} KB · ${new Date(f.mtime).toLocaleString('zh-CN')}</div></div>
+      <button class="btn" data-view="${esc(f.name)}">查看</button><button class="btn soft" data-restore="${esc(f.name)}">恢复</button></div>`).join('')
+      : '<p class="hint" style="margin:0">还没有备份记录。</p>';
+    const m = openModal('备份历史', body, `<button class="btn" data-close>关闭</button>`);
+    m.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', async () => {
+      try {
+        const c = await api('backup-content?name=' + encodeURIComponent(b.dataset.view));
+        const mm = openModal('备份内容 · ' + b.dataset.view, `<pre class="output">${esc(c.content)}</pre>`, `<button class="btn" data-close>关闭</button><button class="btn soft" id="loadBackup">载入编辑器</button>`, true);
+        mm.querySelector('#loadBackup').addEventListener('click', () => {
+          if (dirty && !confirm('编辑器有未保存修改，载入备份会覆盖。确定继续？')) return;
+          $('editor').value = c.content; updateStats(); closeModal(); toast('已载入备份内容，确认后再保存', 'success');
+        });
+      } catch (e) { showError('读取备份失败', e); }
+    }));
+    m.querySelectorAll('[data-restore]').forEach(b => b.addEventListener('click', () => {
+      const name = b.dataset.restore;
+      const mm = openModal('确认恢复', `<p style="margin:0 0 10px">将用 <code>${esc(name)}</code> 覆盖当前配置。</p><label class="check"><input type="checkbox" id="rsReload" checked>恢复后重载 Caddy</label><p class="hint">恢复前会自动再备份一次当前配置，可随时回滚。</p>`, `<button class="btn" data-close>取消</button><button class="btn danger" id="rsGo">确认恢复</button>`);
+      mm.querySelector('#rsGo').addEventListener('click', async () => {
+        try {
+          const res = await api('restore', { method: 'POST', body: { filename: name, mode: status.mode, reload: mm.querySelector('#rsReload').checked } });
+          closeModal(); closeModal();
+          toast('已恢复，恢复前备份：' + res.backup, 'success', 5500);
+          await loadConfig(true); await loadStatus();
+          if (res.action && !res.action.ok) showError('已恢复，但重载失败', res.action.output);
+        } catch (e) { showError('恢复失败', e); }
+      });
+    }));
+  } catch (e) { showError('读取备份列表失败', e); }
+});
+
+/* ---------- 设置 / 哈希 / 日志 ---------- */
+$('settingsBtn').addEventListener('click', () => {
+  const s = status.settings;
+  const body = `
+    <p class="hint" style="margin:0 0 14px">修改后点击「重新检测」验证。留空 hostPath 时，程序会自动从 <code>docker inspect</code> 的挂载目录推导宿主机路径。</p>
+    <div class="field"><label>systemd · Caddyfile 路径</label><input id="stSysPath" value="${esc(s.systemd.configPath)}"></div>
+    <div class="field"><label>systemd · 服务名</label><input id="stSysService" value="${esc(s.systemd.service)}"></div>
+    <div class="field"><label>systemd · caddy 可执行文件</label><input id="stSysBin" value="${esc(s.systemd.caddyBin)}"></div>
+    <div style="height:1px;background:var(--line);margin:16px 0"></div>
+    <div class="field"><label>Docker · 容器名</label><input id="stDockC" value="${esc(s.docker.container)}"></div>
+    <div class="field"><label>Docker · 容器内配置路径</label><input id="stDockP" value="${esc(s.docker.configPath)}"></div>
+    <div class="field"><label>Docker · 宿主机配置路径（可留空）</label><input id="stDockH" value="${esc(s.docker.hostPath)}" placeholder="例如 /srv/caddy/Caddyfile"></div>`;
+  const m = openModal('环境设置', body, `<button class="btn" data-close>取消</button><button class="btn primary" id="stSave">保存设置</button>`);
+  m.querySelector('#stSave').addEventListener('click', async () => {
+    const payload = {
+      systemd: { configPath: m.querySelector('#stSysPath').value, service: m.querySelector('#stSysService').value, caddyBin: m.querySelector('#stSysBin').value },
+      docker: { container: m.querySelector('#stDockC').value, configPath: m.querySelector('#stDockP').value, hostPath: m.querySelector('#stDockH').value }
+    };
+    try { await api('settings', { method: 'POST', body: payload }); await loadStatus(); await loadConfig(true); closeModal(); toast('设置已保存', 'success'); }
+    catch (e) { showError('保存设置失败', e); }
+  });
+});
+
+$('hashBtn').addEventListener('click', () => {
+  const body = `
+    <p class="hint" style="margin:0 0 14px">调用 <code>caddy hash-password</code> 生成 basic_auth 用的 bcrypt 哈希。</p>
+    <div class="field"><label>密码</label><input id="hpPwd" type="password" placeholder="输入要生成哈希的密码"></div>
+    <div class="field"><label>生成的哈希</label><input id="hpOut" readonly placeholder="点击生成后显示"></div>`;
+  const m = openModal('生成密码哈希', body, `<button class="btn" data-close>关闭</button><button class="btn soft" id="hpCopy">复制</button><button class="btn primary" id="hpGen">生成</button>`);
+  m.querySelector('#hpGen').addEventListener('click', async () => {
+    try {
+      const r = await api('hash-password', { method: 'POST', body: { password: m.querySelector('#hpPwd').value, mode: status.mode } });
+      if (!r.ok) throw new Error(r.error || '生成失败');
+      m.querySelector('#hpOut').value = r.hash;
+      toast('哈希已生成', 'success');
+    } catch (e) { showError('生成失败', e); }
+  });
+  m.querySelector('#hpCopy').addEventListener('click', async () => {
+    const v = m.querySelector('#hpOut').value;
+    if (!v) return toast('请先生成哈希', 'warn');
+    try { await navigator.clipboard.writeText(v); toast('已复制', 'success'); }
+    catch (_) { m.querySelector('#hpOut').select(); document.execCommand('copy'); toast('已复制', 'success'); }
+  });
+});
+
+$('logBtn').addEventListener('click', async () => {
+  try {
+    const r = await api('logs');
+    const body = r.logs.length ? r.logs.map(l => `<div class="log-row"><time>${esc(l.time.replace('T',' ').slice(0,19))}</time><span class="lv ${esc(l.level)}">${esc(l.level.toUpperCase())}</span><span>${esc(l.msg)}</span></div>`).join('') : '<p class="hint" style="margin:0">暂无操作记录。</p>';
+    openModal('操作记录', body, `<button class="btn" data-close>关闭</button>`, true);
+  } catch (e) { showError('读取记录失败', e); }
+});
+
+if (token) bootstrap().catch(() => {
+  localStorage.removeItem('caddy_admin_token');
+  token = '';
+  $('appView').hidden = true;
+  $('loginView').hidden = false;
+});
+
+setInterval(async () => {
+  if ($('appView').hidden || !token) return;
+  try { await loadStatus(); } catch (_) {}
+}, 20000);
+
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+</script>
+</body>
+</html>
