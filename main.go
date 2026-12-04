@@ -1121,6 +1121,24 @@ func dockerPorts() ([]portItem, string, error) {
 		return nil, "", err
 	}
 	items := []portItem{}
+	type portKey struct {
+		Proto, Container, Target, State string
+		Port                            int
+	}
+	index := map[portKey]int{}
+	add := func(it portItem) {
+		k := portKey{it.Proto, it.Container, it.Target, it.State, it.Port}
+		if n, ok := index[k]; ok {
+			addrs := strings.Split(items[n].Addr, ", ")
+			for _, a := range strings.Split(it.Addr, ", ") {
+				addrs = appendUnique(addrs, a)
+			}
+			items[n].Addr = strings.Join(addrs, ", ")
+			return
+		}
+		index[k] = len(items)
+		items = append(items, it)
+	}
 	for _, l := range list {
 		if l.State != "running" {
 			continue
@@ -1140,10 +1158,12 @@ func dockerPorts() ([]portItem, string, error) {
 					continue
 				}
 				addr := b.HostIP
-				if addr == "" || addr == "0.0.0.0" || addr == "::" {
+				if addr == "" {
 					addr = "0.0.0.0"
+				} else if addr == "::" {
+					addr = "[::]"
 				}
-				items = append(items, portItem{
+				add(portItem{
 					Proto:     proto,
 					Addr:      addr,
 					Port:      hostPort,
@@ -1157,7 +1177,7 @@ func dockerPorts() ([]portItem, string, error) {
 			}
 			// host 网络下没有端口映射，ExposedPorts 就是宿主机端口
 			if len(bindings) == 0 && c.HostConfig.NetworkMode == "host" {
-				items = append(items, portItem{
+				add(portItem{
 					Proto:     proto,
 					Addr:      "host 网络",
 					Port:      containerPort,
@@ -1180,7 +1200,7 @@ func dockerPorts() ([]portItem, string, error) {
 		}
 		return items[i].Container < items[j].Container
 	})
-	hint := "仅列出已映射到宿主机的端口；使用 host 网络的容器按 ExposedPorts 列出。"
+	hint := "仅列出运行中容器的端口映射；IPv4/IPv6 绑定已合并为一行；host 网络容器按 ExposedPorts 列出。"
 	return items, hint, nil
 }
 
