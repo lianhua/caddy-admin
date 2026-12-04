@@ -5,10 +5,12 @@
 package main
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -16,8 +18,10 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -111,6 +115,43 @@ type dockerInfo struct {
 	Image          string      `json:"image"`
 	Version        string      `json:"version"`
 	Mounts         []mountInfo `json:"mounts"`
+}
+
+type dockerListContainer struct {
+	Id     string   `json:"Id"`
+	Names  []string `json:"Names"`
+	Image  string   `json:"Image"`
+	State  string   `json:"State"`
+	Status string   `json:"Status"`
+}
+
+type dockerPortBinding struct {
+	HostIP   string `json:"HostIp"`
+	HostPort string `json:"HostPort"`
+}
+
+type dockerInspectInfo struct {
+	Id     string `json:"Id"`
+	Name   string `json:"Name"`
+	Config struct {
+		Image        string                     `json:"Image"`
+		ExposedPorts map[string]json.RawMessage `json:"ExposedPorts"`
+	} `json:"Config"`
+	State struct {
+		Status  string `json:"Status"`
+		Running bool   `json:"Running"`
+	} `json:"State"`
+	HostConfig struct {
+		NetworkMode string `json:"NetworkMode"`
+	} `json:"HostConfig"`
+	Mounts []struct {
+		Source      string `json:"Source"`
+		Destination string `json:"Destination"`
+		Type        string `json:"Type"`
+	} `json:"Mounts"`
+	NetworkSettings struct {
+		Ports map[string][]dockerPortBinding `json:"Ports"`
+	} `json:"NetworkSettings"`
 }
 
 type configData struct {
@@ -365,6 +406,184 @@ func firstLine(s string) string {
 	return ""
 }
 
+/* ---------- Docker Engine API（不依赖 docker-cli） ---------- */
+
+var dockerHTTPClient = &http.Client{
+	Timeout: 25 * time.Second,
+	Transport: &http.Transport{
+		Proxy: nil,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			sock := os.Getenv("DOCKER_SOCKET")
+			if sock == "" {
+				sock = "/var/run/docker.sock"
+			}
+			return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", sock)
+		},
+	},
+}
+
+func dockerAPI(method, p string, body []byte, contentType string) ([]byte, error) {
+	var r io.Reader
+	if body != nil {
+		r = bytes.NewReader(body)
+	}
+	req, err := http.NewRequest(method, "http://docker"+p, r)
+	if err != nil {
+		return nil, err
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	resp, err := dockerHTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	out, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode >= 300 {
+		msg := strings.TrimSpace(string(out))
+		if len(msg) > 400 {
+			msg = msg[:400]
+		}
+		return out, fmt.Errorf("Docker API %s %s -> HTTP %d: %s", method, p, resp.StatusCode, msg)
+	}
+	return out, nil
+}
+
+func dockerListAll() ([]dockerListContainer, error) {
+	out, err := dockerAPI("GET", "/containers/json?all=1", nil, "")
+	if err != nil {
+		return nil, err
+	}
+	list := []dockerListContainer{}
+	if err := json.Unmarshal(out, &list); err != nil {
+		return nil, err
+	}
+	return list, nil
+}
+
+func dockerInspect(name string) (dockerInspectInfo, error) {
+	out, err := dockerAPI("GET", "/containers/"+url.PathEscape(name)+"/json", nil, "")
+	if err != nil {
+		return dockerInspectInfo{}, err
+	}
+	var info dockerInspectInfo
+	if err := json.Unmarshal(out, &info); err != nil {
+		return info, err
+	}
+	return info, nil
+}
+
+// demuxDockerStream 去掉 exec start 返回的 8 字节帧头
+func demuxDockerStream(b []byte) string {
+	var out bytes.Buffer
+	for len(b) >= 8 {
+		size := int(binary.BigEndian.Uint32(b[4:8]))
+		if size < 0 || len(b) < 8+size {
+			break
+		}
+		out.Write(b[8 : 8+size])
+		b = b[8+size:]
+	}
+	s := strings.TrimSpace(out.String())
+	if s == "" {
+		return strings.TrimSpace(string(b))
+	}
+	return s
+}
+
+// dockerExecCmd 在容器内执行命令，返回合并输出、退出码和 API 错误
+func dockerExecCmd(container string, cmd ...string) (string, int, error) {
+	payload, _ := json.Marshal(map[string]interface{}{
+		"AttachStdout": true,
+		"AttachStderr": true,
+		"Tty":          false,
+		"Cmd":          cmd,
+	})
+	created, err := dockerAPI("POST", "/containers/"+url.PathEscape(container)+"/exec", payload, "application/json")
+	if err != nil {
+		return "", -1, err
+	}
+	var r struct {
+		Id string `json:"Id"`
+	}
+	if err := json.Unmarshal(created, &r); err != nil || r.Id == "" {
+		if err == nil {
+			err = fmt.Errorf("Docker 未返回 exec ID")
+		}
+		return "", -1, err
+	}
+	started, err := dockerAPI("POST", "/exec/"+url.PathEscape(r.Id)+"/start", []byte(`{"Detach":false,"Tty":false}`), "application/json")
+	if err != nil {
+		return "", -1, err
+	}
+	code := 0
+	if infoJSON, e := dockerAPI("GET", "/exec/"+url.PathEscape(r.Id)+"/json", nil, ""); e == nil {
+		var info struct {
+			ExitCode int `json:"ExitCode"`
+		}
+		if json.Unmarshal(infoJSON, &info) == nil {
+			code = info.ExitCode
+		}
+	}
+	return demuxDockerStream(started), code, nil
+}
+
+// dockerCopyOut 从容器读取单个文件
+func dockerCopyOut(container, remote string) ([]byte, error) {
+	p := "/containers/" + url.PathEscape(container) + "/archive?path=" + url.QueryEscape(remote)
+	out, err := dockerAPI("GET", p, nil, "")
+	if err != nil {
+		return nil, err
+	}
+	tr := tar.NewReader(bytes.NewReader(out))
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		if h.Typeflag == tar.TypeReg || h.Typeflag == tar.TypeRegA {
+			b, err := io.ReadAll(tr)
+			return b, err
+		}
+	}
+	return nil, fmt.Errorf("容器归档中没有找到文件：%s", remote)
+}
+
+// dockerCopyIn 把内容写入容器中的指定文件
+func dockerCopyIn(container, remote string, content []byte, mode int64) error {
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	h := &tar.Header{
+		Name:     path.Base(remote),
+		Mode:     mode,
+		Size:     int64(len(content)),
+		Typeflag: tar.TypeReg,
+		ModTime:  time.Now(),
+		Uid:      0,
+		Gid:      0,
+		Format:   tar.FormatPAX,
+	}
+	if err := tw.WriteHeader(h); err != nil {
+		return err
+	}
+	if _, err := tw.Write(content); err != nil {
+		return err
+	}
+	if err := tw.Close(); err != nil {
+		return err
+	}
+	p := "/containers/" + url.PathEscape(container) + "/archive?path=" + url.QueryEscape(path.Dir(remote)) + "&noOverwriteDirNonDir=1"
+	_, err := dockerAPI("PUT", p, buf.Bytes(), "application/x-tar")
+	return err
+}
+
 /* ---------- 环境探测 ---------- */
 
 func detectSystemd() systemdInfo {
@@ -398,46 +617,51 @@ func detectSystemd() systemdInfo {
 }
 
 func dockerMounts() []mountInfo {
-	out, err := run("docker", "inspect", cfg.Docker.Container,
-		"--format", "{{range .Mounts}}{{.Source}}|{{.Destination}}|{{.Type}}\n{{end}}")
+	info, err := dockerInspect(cfg.Docker.Container)
 	if err != nil {
 		return []mountInfo{}
 	}
 	result := []mountInfo{}
-	for _, line := range strings.Split(out, "\n") {
-		parts := strings.Split(strings.TrimSpace(line), "|")
-		if len(parts) >= 3 {
-			result = append(result, mountInfo{Source: parts[0], Destination: parts[1], Type: parts[2]})
-		}
+	for _, m := range info.Mounts {
+		result = append(result, mountInfo{Source: m.Source, Destination: m.Destination, Type: m.Type})
 	}
 	return result
 }
 
 func detectDocker() dockerInfo {
 	info := dockerInfo{Mounts: []mountInfo{}}
-	if _, err := run("docker", "version", "--format", "{{.Server.Version}}"); err != nil {
+	ver, err := dockerAPI("GET", "/version", nil, "")
+	if err != nil {
 		return info
 	}
 	info.Available = true
-	out, err := run("docker", "ps", "-a", "--filter", "name="+cfg.Docker.Container,
-		"--format", "{{.Names}}|{{.Status}}|{{.Image}}")
+	var v struct {
+		Version string `json:"Version"`
+	}
+	if json.Unmarshal(ver, &v) == nil {
+		info.Version = v.Version
+	}
+	list, err := dockerListAll()
 	if err == nil {
-		if line := firstLine(out); line != "" {
-			parts := strings.Split(line, "|")
-			info.ContainerFound = true
-			info.Name = parts[0]
-			if len(parts) > 1 {
-				info.Status = parts[1]
+		for _, c := range list {
+			for _, n := range c.Names {
+				if strings.TrimPrefix(n, "/") == cfg.Docker.Container {
+					info.ContainerFound = true
+					info.Name = strings.TrimPrefix(n, "/")
+					info.Status = c.Status
+					info.Image = c.Image
+					break
+				}
 			}
-			if len(parts) > 2 {
-				info.Image = parts[2]
+			if info.ContainerFound {
+				break
 			}
 		}
 	}
 	if info.ContainerFound {
 		info.Mounts = dockerMounts()
-		if v, err := run("docker", "exec", cfg.Docker.Container, "caddy", "version"); err == nil {
-			info.Version = strings.TrimSpace(v)
+		if out, _, err := dockerExecCmd(cfg.Docker.Container, "caddy", "version"); err == nil {
+			info.Version = strings.TrimSpace(out)
 		}
 	}
 	return info
@@ -553,19 +777,12 @@ func readConfig(mode string) (configData, error) {
 			b, err := os.ReadFile(local)
 			return configData{Content: string(b), Path: local, Mtime: st.ModTime().UnixMilli(), Size: len(b), Source: "宿主目录映射"}, err
 		}
-		tmp := filepath.Join(os.TempDir(), "caddy-admin-read-"+randHex(6))
-		defer os.Remove(tmp)
-		if _, err := run("docker", "cp", cfg.Docker.Container+":"+cfg.Docker.ConfigPath, tmp); err != nil {
-			return configData{}, fmt.Errorf("docker cp 读取失败: %v", err)
+		b, err := dockerCopyOut(cfg.Docker.Container, cfg.Docker.ConfigPath)
+		if err != nil {
+			return configData{}, fmt.Errorf("读取容器文件失败: %v", err)
 		}
-		b, err := os.ReadFile(tmp)
-		st, serr := os.Stat(tmp)
-		path := cfg.Docker.Container + ":" + cfg.Docker.ConfigPath
-		mtime := time.Now().UnixMilli()
-		if serr == nil {
-			mtime = st.ModTime().UnixMilli()
-		}
-		return configData{Content: string(b), Path: path, Mtime: mtime, Size: len(b), Source: "容器文件"}, err
+		p := cfg.Docker.Container + ":" + cfg.Docker.ConfigPath
+		return configData{Content: string(b), Path: p, Mtime: time.Now().UnixMilli(), Size: len(b), Source: "容器文件"}, nil
 	default:
 		p := toHost(cfg.Systemd.ConfigPath)
 		if !fileExists(p) {
@@ -593,23 +810,18 @@ func writeConfig(mode, content string) error {
 			return os.WriteFile(local, []byte(content), 0644)
 		}
 		perms := "0:0 644"
-		if out, err := run("docker", "exec", cfg.Docker.Container, "stat", "-c", "%u:%g %a", cfg.Docker.ConfigPath); err == nil && out != "" {
+		if out, _, err := dockerExecCmd(cfg.Docker.Container, "stat", "-c", "%u:%g %a", cfg.Docker.ConfigPath); err == nil && out != "" {
 			perms = out
 		}
-		tmp := filepath.Join(os.TempDir(), "caddy-admin-write-"+randHex(6))
-		defer os.Remove(tmp)
-		if err := os.WriteFile(tmp, []byte(content), 0600); err != nil {
-			return err
-		}
-		if _, err := run("docker", "cp", tmp, cfg.Docker.Container+":"+cfg.Docker.ConfigPath); err != nil {
-			return fmt.Errorf("docker cp 写入失败: %v", err)
+		if err := dockerCopyIn(cfg.Docker.Container, cfg.Docker.ConfigPath, []byte(content), 0644); err != nil {
+			return fmt.Errorf("写入容器文件失败: %v", err)
 		}
 		parts := strings.Fields(perms)
 		if len(parts) >= 1 {
-			_, _ = run("docker", "exec", cfg.Docker.Container, "chown", parts[0], cfg.Docker.ConfigPath)
+			_, _, _ = dockerExecCmd(cfg.Docker.Container, "chown", parts[0], cfg.Docker.ConfigPath)
 		}
 		if len(parts) >= 2 {
-			_, _ = run("docker", "exec", cfg.Docker.Container, "chmod", parts[1], cfg.Docker.ConfigPath)
+			_, _, _ = dockerExecCmd(cfg.Docker.Container, "chmod", parts[1], cfg.Docker.ConfigPath)
 		}
 		return nil
 	default:
@@ -639,7 +851,11 @@ func createBackup(mode string) (string, error) {
 				err = os.WriteFile(target, b, 0600)
 			}
 		} else {
-			_, err = run("docker", "cp", cfg.Docker.Container+":"+cfg.Docker.ConfigPath, target)
+			var b []byte
+			b, err = dockerCopyOut(cfg.Docker.Container, cfg.Docker.ConfigPath)
+			if err == nil {
+				err = os.WriteFile(target, b, 0600)
+			}
 		}
 	default:
 		p := toHost(cfg.Systemd.ConfigPath)
@@ -699,20 +915,20 @@ func validateContent(mode, content string) (bool, string) {
 		return true, "演示检查通过：花括号匹配，非空配置。"
 	}
 	if mode == "docker" {
-		tmp := filepath.Join(os.TempDir(), "caddy-admin-validate-"+randHex(6)+".caddyfile")
-		defer os.Remove(tmp)
-		if err := os.WriteFile(tmp, []byte(content), 0600); err != nil {
-			return false, err.Error()
-		}
-		inside := "/tmp/.caddy-admin-" + filepath.Base(tmp)
-		if _, err := run("docker", "cp", tmp, cfg.Docker.Container+":"+inside); err != nil {
+		inside := "/tmp/.caddy-admin-" + randHex(6) + ".caddyfile"
+		if err := dockerCopyIn(cfg.Docker.Container, inside, []byte(content), 0600); err != nil {
 			return false, "复制临时配置到容器失败: " + err.Error()
 		}
-		defer func() { _, _ = run("docker", "exec", cfg.Docker.Container, "rm", "-f", inside) }()
-		out, err := run("docker", "exec", cfg.Docker.Container, "caddy", "validate", "--config", inside, "--adapter", "caddyfile")
-		if err != nil {
-			if out == "" {
-				out = err.Error()
+		defer func() { _, _, _ = dockerExecCmd(cfg.Docker.Container, "rm", "-f", inside) }()
+		out, code, err := dockerExecCmd(cfg.Docker.Container, "caddy", "validate", "--config", inside, "--adapter", "caddyfile")
+		if err != nil || code != 0 {
+			if err != nil {
+				if out != "" {
+					out += "\n"
+				}
+				out += err.Error()
+			} else if out == "" {
+				out = "caddy validate 退出码 " + strconv.Itoa(code)
 			}
 			return false, out
 		}
@@ -760,24 +976,22 @@ func controlService(mode, action string) (bool, string) {
 		addLog("info", msg)
 		return true, msg
 	case "docker":
-		args := []string{"restart", cfg.Docker.Container}
+		container := url.PathEscape(cfg.Docker.Container)
+		var out string
+		var err error
 		if action == "reload" {
-			args = []string{"kill", "--signal=USR1", cfg.Docker.Container}
+			_, err = dockerAPI("POST", "/containers/"+container+"/kill?signal=USR1", nil, "")
+			out = "已向容器发送 USR1 信号"
+		} else {
+			_, err = dockerAPI("POST", "/containers/"+container+"/restart", nil, "")
+			out = "容器已重启"
 		}
-		out, err := run(append([]string{"docker"}, args...)...)
 		if err != nil {
 			lastAction = map[string]interface{}{"action": action, "mode": mode, "ok": false, "time": time.Now().UTC().Format("2006-01-02T15:04:05Z")}
-			msg := out
-			if msg == "" {
-				msg = err.Error()
-			}
-			addLog("error", "Docker"+label+"失败: "+msg)
-			return false, msg
+			addLog("error", "Docker"+label+"失败: "+err.Error())
+			return false, err.Error()
 		}
 		addLog("info", "Docker"+label+"："+cfg.Docker.Container)
-		if out == "" {
-			out = "docker " + args[0] + " " + cfg.Docker.Container + " 完成"
-		}
 		return true, out
 	default:
 		out, err := runSys("systemctl", action, cfg.Systemd.Service)
@@ -902,45 +1116,19 @@ func parseSSOutput(out string) []portItem {
 }
 
 func dockerPorts() ([]portItem, string, error) {
-	idsOut, err := run("docker", "ps", "-q", "--no-trunc")
+	list, err := dockerListAll()
 	if err != nil {
 		return nil, "", err
 	}
-	ids := strings.Fields(idsOut)
 	items := []portItem{}
-	if len(ids) == 0 {
-		return items, "", nil
-	}
-	args := append([]string{"docker", "inspect"}, ids...)
-	out, err := run(args...)
-	if err != nil {
-		return nil, "", err
-	}
-	type binding struct {
-		HostIP   string `json:"HostIp"`
-		HostPort string `json:"HostPort"`
-	}
-	type inspect struct {
-		Name   string `json:"Name"`
-		Config struct {
-			Image        string                     `json:"Image"`
-			ExposedPorts map[string]json.RawMessage `json:"ExposedPorts"`
-		} `json:"Config"`
-		State struct {
-			Status string `json:"Status"`
-		} `json:"State"`
-		HostConfig struct {
-			NetworkMode string `json:"NetworkMode"`
-		} `json:"HostConfig"`
-		NetworkSettings struct {
-			Ports map[string][]binding `json:"Ports"`
-		} `json:"NetworkSettings"`
-	}
-	var inspects []inspect
-	if err := json.Unmarshal([]byte(out), &inspects); err != nil {
-		return nil, "", err
-	}
-	for _, c := range inspects {
+	for _, l := range list {
+		if l.State != "running" {
+			continue
+		}
+		c, err := dockerInspect(l.Id)
+		if err != nil {
+			continue
+		}
 		name := strings.TrimPrefix(c.Name, "/")
 		for key, bindings := range c.NetworkSettings.Ports {
 			parts := strings.SplitN(key, "/", 2)
@@ -1012,7 +1200,7 @@ func listPorts(requested string) portsResult {
 			r.Error = err.Error()
 			return r
 		}
-		r.OK, r.Source, r.Hint, r.Ports = true, "docker ps + docker inspect", hint, items
+		r.OK, r.Source, r.Hint, r.Ports = true, "Docker Engine API", hint, items
 		return r
 	}
 	out, err := runSys("ss", "-H", "-lntup")
@@ -1334,12 +1522,16 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		var out string
 		var err error
 		if mode() == "docker" {
-			out, err = run("docker", "exec", cfg.Docker.Container, "caddy", "hash-password", "--plaintext", b.Password)
+			code := 0
+			out, code, err = dockerExecCmd(cfg.Docker.Container, "caddy", "hash-password", "--plaintext", b.Password)
+			if err == nil && code != 0 {
+				err = fmt.Errorf("caddy hash-password 退出码 %d", code)
+			}
 		} else {
 			out, err = runSys(cfg.Systemd.CaddyBin, "hash-password", "--plaintext", b.Password)
 		}
 		if err != nil {
-			writeJSON(w, 200, map[string]interface{}{"ok": false, "error": "生成失败: " + out})
+			writeJSON(w, 200, map[string]interface{}{"ok": false, "error": "生成失败: " + out + " " + err.Error()})
 			return
 		}
 		writeJSON(w, 200, map[string]interface{}{"ok": true, "hash": out})
