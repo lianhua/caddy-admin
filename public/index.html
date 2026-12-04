@@ -6,184 +6,246 @@
 <title>Caddy 配置管理</title>
 <style>
 :root{
-  --bg:#f4f7fb; --panel:#ffffff; --line:#e4e9f2; --line-soft:#eef2f7;
-  --text:#1e293b; --muted:#64748b; --faint:#94a3b8;
-  --blue:#2563eb; --blue-dark:#1d4ed8; --blue-soft:#eff6ff;
-  --green:#059669; --green-soft:#ecfdf5;
-  --red:#dc2626; --red-soft:#fef2f2;
-  --amber:#d97706; --amber-soft:#fffbeb;
-  --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.045);
-  --radius:12px;
+  --bg:#f4f6fb; --surface:#ffffff; --surface-2:#f8fafc;
+  --line:#e6eaf2; --line-soft:#eef2f7;
+  --text:#0f172a; --muted:#64748b; --faint:#94a3b8;
+  --primary:#4f46e5; --primary-600:#4338ca; --primary-soft:#eef2ff;
+  --cyan:#06b6d4; --success:#059669; --success-soft:#ecfdf5;
+  --danger:#e11d48; --danger-soft:#fff1f2; --red:#e11d48; --blue:#4f46e5;
+  --warning:#d97706; --warning-soft:#fffbeb;
+  --sidebar:#0f172a; --sidebar-2:#111a30;
+  --radius-sm:10px; --radius:14px; --radius-lg:18px;
+  --shadow-sm:0 1px 2px rgba(15,23,42,.05);
+  --shadow:0 1px 2px rgba(15,23,42,.04),0 10px 30px rgba(15,23,42,.07);
+  --shadow-lg:0 24px 60px rgba(15,23,42,.18);
+  --ease:cubic-bezier(.2,0,0,1);
 }
-*{box-sizing:border-box}
+*,*::before,*::after{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
-button,input,select,textarea{font-family:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 [hidden]{display:none!important}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:.92em;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:6px;padding:1px 5px;color:#334155}
 .ico{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-/* 登录 */
-#loginView{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(900px 500px at 50% -10%,#dbeafe 0%,#f4f7fb 60%)}
-.login-card{width:100%;max-width:400px;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:34px}
-.brand{display:flex;align-items:center;gap:11px;margin-bottom:24px}
-.brand-mark{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;letter-spacing:-.5px}
-.brand h1{font-size:19px;margin:0;letter-spacing:-.2px}
-.brand p{margin:1px 0 0;color:var(--muted);font-size:12px}
+/* ---------- Login ---------- */
+#loginView{min-height:100vh;background:var(--bg)}
+.login-shell{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(420px,.95fr)}
+.login-hero{position:relative;overflow:hidden;padding:clamp(32px,5vw,64px);color:#fff;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(circle at 20% 15%,rgba(99,102,241,.55),transparent 42%),radial-gradient(circle at 85% 85%,rgba(6,182,212,.28),transparent 45%),linear-gradient(145deg,#0f172a 0%,#131f3d 55%,#0b1220 100%)}
+.login-hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,rgba(0,0,0,.8),transparent);pointer-events:none}
+.login-hero::after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;border:1px solid rgba(255,255,255,.08);right:-120px;top:-140px;box-shadow:0 0 0 60px rgba(255,255,255,.025),0 0 0 120px rgba(255,255,255,.018)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-mark{width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,#6366f1,#22d3ee);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;letter-spacing:-.6px;box-shadow:0 8px 24px rgba(79,70,229,.35)}
+.brand h1{margin:0;font-size:19px;letter-spacing:-.3px}
+.brand p{margin:1px 0 0;font-size:12px;color:var(--muted)}
+.brand-light{position:relative;z-index:1}
+.brand-light h1{color:#fff}
+.brand-light p{color:#a5b4d0}
+.hero-copy{position:relative;z-index:1;max-width:560px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.18em;color:#a5b4d0;text-transform:uppercase}
+.eyebrow::before{content:"";width:24px;height:2px;border-radius:2px;background:linear-gradient(90deg,#6366f1,#22d3ee)}
+.hero-copy h2{margin:14px 0 16px;font-size:clamp(34px,4.4vw,56px);line-height:1.14;letter-spacing:-.04em;font-weight:750}
+.hero-copy p{margin:0;max-width:460px;font-size:14px;line-height:1.8;color:#a5b4d0}
+.hero-features{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:34px}
+.feature{padding:14px;border-radius:14px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(8px)}
+.feature b{display:block;font-size:13px;color:#fff}
+.feature span{display:block;margin-top:3px;font-size:11px;color:#94a3b8}
+.hero-foot{position:relative;z-index:1;font-size:11px;color:#64748b;letter-spacing:.04em}
+.login-panel{display:flex;align-items:center;justify-content:center;padding:32px;background:radial-gradient(700px 420px at 90% 0%,rgba(99,102,241,.09),transparent 60%)}
+.login-card{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow-lg);padding:36px;animation:modalIn .35s var(--ease)}
+.login-kicker{font-size:10px;font-weight:800;letter-spacing:.2em;color:var(--primary);margin-bottom:10px}
+.login-card h3{margin:0 0 6px;font-size:24px;letter-spacing:-.03em}
 .field{display:flex;flex-direction:column;gap:7px;margin-bottom:16px}
-.field label{font-size:12px;font-weight:600;color:var(--muted)}
-input,select,textarea{background:#fff;border:1px solid #dbe2ec;border-radius:8px;padding:9px 11px;color:var(--text);outline:none;transition:border-color .15s,box-shadow .15s}
-input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
-.hint{font-size:12px;color:var(--faint);line-height:1.6}
-.err{color:var(--red);font-size:12px;min-height:18px}
+.field label{font-size:12px;font-weight:650;color:var(--muted)}
+input,select,textarea{background:#fff;border:1px solid #dfe5ef;border-radius:10px;padding:10px 12px;color:var(--text);outline:none;transition:border-color .18s,box-shadow .18s,background .18s}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(79,70,229,.11)}
+input::placeholder,textarea::placeholder{color:#aab5c6}
+.hint{font-size:12px;color:var(--faint);line-height:1.65}
+.err{color:var(--danger);font-size:12px;min-height:18px}
 
-/* 布局 */
-#appView{height:100vh;display:flex;flex-direction:column}
-.topbar{height:58px;flex:none;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:0 20px}
-.topbar .brand{margin:0}
-.topbar .brand-mark{width:30px;height:30px;border-radius:8px;font-size:14px}
+/* ---------- Buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:0 12px;border:1px solid var(--line);background:#fff;color:var(--text);border-radius:10px;font-size:12.5px;font-weight:600;white-space:nowrap;transition:transform .15s var(--ease),box-shadow .15s,border-color .15s,background .15s}
+.btn:hover{border-color:#c7d2e2;background:#fbfcfe;transform:translateY(-1px);box-shadow:0 4px 12px rgba(15,23,42,.06)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(79,70,229,.18);outline-offset:2px}
+.btn.primary{background:linear-gradient(135deg,#4f46e5,#4338ca);border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(79,70,229,.24)}
+.btn.primary:hover{background:linear-gradient(135deg,#5b52ec,#4338ca);box-shadow:0 8px 22px rgba(79,70,229,.3)}
+.btn.soft{background:var(--primary-soft);border-color:#dfe3ff;color:var(--primary-600)}
+.btn.success{background:linear-gradient(135deg,#0d9488,#059669);border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(5,150,105,.2)}
+.btn.danger{color:var(--danger);border-color:#fecdd3;background:#fff}
+.btn.danger:hover{background:var(--danger-soft);border-color:#fda4af}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{background:rgba(15,23,42,.05);color:var(--text);box-shadow:none}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-block{width:100%;height:46px;font-size:14px}
+.icon-btn{border:0;background:transparent;color:var(--muted);border-radius:8px;padding:6px;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,color .15s}
+.icon-btn:hover{background:rgba(15,23,42,.06);color:var(--text)}
+
+/* ---------- App shell ---------- */
+#appView{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.topbar{height:64px;flex:none;display:flex;align-items:center;gap:14px;padding:0 22px;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);z-index:10}
+.topbar .brand{margin:0;gap:10px}
+.topbar .brand-mark{width:34px;height:34px;border-radius:10px;font-size:15px}
 .topbar .brand h1{font-size:15px}
 .topbar .spacer{flex:1}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fbfcfe;border-radius:999px;padding:4px 10px;font-size:12px;color:var(--muted);white-space:nowrap}
+.topbar-actions{display:flex;align-items:center;gap:4px}
+.topbar-divider{width:1px;height:26px;background:var(--line);margin-left:4px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.chip.subtle{background:transparent;color:var(--faint)}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none}
-.dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(5,150,105,.12)}
-.dot.off{background:var(--red);box-shadow:0 0 0 3px rgba(220,38,38,.1)}
-.dot.warn{background:var(--amber);box-shadow:0 0 0 3px rgba(217,119,6,.12)}
+.dot.on{background:var(--success);box-shadow:0 0 0 4px rgba(5,150,105,.13);animation:pulse 2.4s infinite}
+.dot.off{background:var(--danger);box-shadow:0 0 0 4px rgba(225,29,72,.1)}
+.dot.warn{background:var(--warning);box-shadow:0 0 0 4px rgba(217,119,6,.12)}
+
 .layout{flex:1;display:flex;min-height:0}
-.sidebar{width:296px;flex:none;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:16px}
-.sidebar section{margin-bottom:22px}
-.side-title{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--muted);margin-bottom:10px}
-.side-title button{border:0;background:none;color:var(--blue);font-size:12px;padding:2px 4px;border-radius:5px}
-.side-title button:hover{background:var(--blue-soft)}
-.env-card{border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:#fcfdff}
-.env-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0}
-.env-row span:first-child{color:var(--muted);flex:none}
-.env-row span:last-child{text-align:right;word-break:break-all;color:var(--text);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px}
-select{width:100%;padding:7px 9px;font-size:13px}
-.side-actions{display:flex;gap:6px;margin-top:10px}
+.sidebar{width:300px;flex:none;background:linear-gradient(180deg,var(--sidebar),var(--sidebar-2));color:#e2e8f0;border-right:1px solid rgba(255,255,255,.06);overflow-y:auto;padding:20px 16px;scrollbar-width:thin;scrollbar-color:#334155 transparent}
+.sidebar section{margin-bottom:26px}
+.sidebar .side-title{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.12em;color:#94a3b8;margin-bottom:11px;padding:0 2px}
+.link-btn{border:0;background:transparent;color:#818cf8;font-size:11.5px;font-weight:700;padding:3px 6px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;transition:background .15s}
+.link-btn:hover{background:rgba(129,140,248,.14)}
+.env-card{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px;backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.sidebar select,.sidebar input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#e2e8f0}
+.sidebar input::placeholder{color:#64748b}
+.sidebar select:focus,.sidebar input:focus{border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.2)}
+select{width:100%;padding:9px 11px;font-size:13px}
+.env-row{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;padding:5px 0}
+.env-row span:first-child{color:#94a3b8;flex:none}
+.env-row span:last-child{text-align:right;word-break:break-all;color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10.5px}
+.side-actions{display:flex;gap:7px;margin-top:13px}
 .side-actions .btn{flex:1;justify-content:center}
+.sidebar .btn{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1);color:#e2e8f0}
+.sidebar .btn:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.18);box-shadow:none}
 
-/* 按钮 */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #dbe2ec;background:#fff;color:var(--text);border-radius:8px;padding:7px 11px;font-size:12.5px;font-weight:500;white-space:nowrap;transition:all .15s}
-.btn:hover{border-color:#bfcbdb;background:#f8fafc}
-.btn:active{transform:translateY(1px)}
-.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
-.btn.primary:hover{background:var(--blue-dark);border-color:var(--blue-dark)}
-.btn.soft{background:var(--blue-soft);border-color:#dbeafe;color:var(--blue-dark)}
-.btn.success{background:var(--green);border-color:var(--green);color:#fff}
-.btn.success:hover{background:#047857}
-.btn.danger{color:var(--red);border-color:#fecaca}
-.btn.danger:hover{background:var(--red-soft)}
-.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
-.btn.ghost:hover{background:#f1f5f9;color:var(--text)}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.icon-btn{border:0;background:none;color:var(--muted);border-radius:6px;padding:5px;display:inline-flex;align-items:center;justify-content:center}
-.icon-btn:hover{background:#f1f5f9;color:var(--text)}
-
-/* 预设 */
-.preset-search{position:relative;margin-bottom:8px}
-.preset-search .ico{position:absolute;left:10px;top:9px;color:var(--faint)}
-.preset-search input{width:100%;padding-left:32px;font-size:12.5px}
-.domain-row{display:flex;align-items:center;gap:6px;margin-bottom:12px}
-.domain-row span{font-size:11px;color:var(--muted);white-space:nowrap}
-.domain-row input{width:100%;font-size:12px;padding:6px 8px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-.group{margin-bottom:12px}
-.group summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);padding:5px 2px;list-style:none;display:flex;align-items:center;gap:6px}
+/* ---------- Presets ---------- */
+.preset-search{position:relative;margin-bottom:9px}
+.preset-search .ico{position:absolute;left:11px;top:10px;color:#64748b}
+.preset-search input{width:100%;padding-left:34px;font-size:12.5px}
+.domain-row{display:flex;align-items:center;gap:8px;margin-bottom:13px}
+.domain-row span{font-size:10.5px;color:#94a3b8;white-space:nowrap}
+.domain-row input{width:100%;font-size:11.5px;padding:7px 10px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.group{margin-bottom:10px}
+.group summary{cursor:pointer;font-size:11.5px;font-weight:700;color:#cbd5e1;padding:6px 4px;list-style:none;display:flex;align-items:center;gap:7px;transition:color .15s}
+.group summary:hover{color:#fff}
 .group summary::-webkit-details-marker{display:none}
-.group summary::before{content:"";width:5px;height:5px;border-right:1.5px solid var(--faint);border-bottom:1.5px solid var(--faint);transform:rotate(-45deg);transition:transform .15s}
+.group summary::before{content:"";width:5px;height:5px;border-right:1.5px solid #64748b;border-bottom:1.5px solid #64748b;transform:rotate(-45deg);transition:transform .18s}
 .group[open] summary::before{transform:rotate(45deg)}
-.preset{display:block;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:8px;padding:7px 8px;margin-bottom:3px;transition:all .12s}
-.preset:hover{background:var(--blue-soft);border-color:#dbeafe}
-.preset b{display:block;font-size:12.5px;font-weight:600;color:var(--text)}
-.preset small{display:block;font-size:11px;color:var(--muted);margin-top:1px}
-.preset .pdel{float:right;color:var(--faint);font-size:11px;padding:0 3px}
-.preset .pdel:hover{color:var(--red)}
-.empty{font-size:12px;color:var(--faint);padding:8px 2px}
+.preset{display:block;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:10px;padding:8px 9px;margin-bottom:3px;transition:background .15s,border-color .15s,transform .15s}
+.preset:hover{background:rgba(99,102,241,.14);border-color:rgba(129,140,248,.24);transform:translateX(2px)}
+.preset b{display:block;font-size:12.5px;font-weight:650;color:#f1f5f9}
+.preset small{display:block;font-size:10.5px;color:#94a3b8;margin-top:2px;line-height:1.45}
+.preset .pdel{float:right;color:#64748b;font-size:10.5px;padding:0 3px}
+.preset .pdel:hover{color:#fb7185}
+.empty{font-size:12px;color:var(--faint);padding:10px 2px}
 
-/* 主区 */
-.main{flex:1;display:flex;flex-direction:column;min-width:0}
-.toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:11px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
-.toolbar .sep{width:1px;height:20px;background:var(--line);margin:0 3px}
+/* ---------- Workspace ---------- */
+.main{flex:1;min-width:0;overflow:auto;padding:20px;background:radial-gradient(1000px 520px at 92% -12%,rgba(99,102,241,.09),transparent 62%),var(--bg)}
+.workspace{max-width:1240px;height:100%;min-height:0;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.workspace-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .fileinfo{display:flex;flex-direction:column;min-width:0;margin-right:auto}
-.fileinfo .p{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-.fileinfo .m{font-size:11px;color:var(--faint)}
-.editor-wrap{flex:1;display:flex;min-height:0;margin:16px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;box-shadow:var(--shadow);overflow:hidden}
-.gutter{flex:none;width:54px;background:#f8fafc;border-right:1px solid var(--line-soft);color:#a3b0c2;text-align:right;padding:14px 10px 14px 0;font:12px/22px ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;overflow:hidden;user-select:none}
-#editor{flex:1;min-width:0;border:0;border-radius:0;box-shadow:none!important;padding:14px 18px;resize:none;outline:none;background:#fff;color:#243247;font:12.5px/22px ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;tab-size:4;white-space:pre;overflow:auto}
-.statusbar{display:flex;align-items:center;gap:18px;padding:0 20px 14px;font-size:11.5px;color:var(--muted)}
+.fileinfo .p{font-size:14px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.fileinfo .m{font-size:11px;color:var(--faint);margin-top:2px}
+.toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:7px;box-shadow:var(--shadow-sm)}
+.tool-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tool-sep{width:1px;height:24px;align-self:center;background:var(--line);margin:0 4px}
+.toolbar .sep{width:1px;height:20px;background:var(--line);margin:0 3px}
+.editor-wrap{flex:1;min-height:420px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow);overflow:hidden}
+.editor-topbar{height:44px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line-soft);background:linear-gradient(180deg,#fff,#fbfcfe)}
+.editor-tab{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:8px;background:var(--primary-soft);color:var(--primary-600);font-size:11.5px;font-weight:700}
+.editor-tab i{width:6px;height:6px;border-radius:50%;background:var(--primary)}
+.editor-tag{margin-left:auto;font:10.5px/1 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--faint);letter-spacing:.06em;text-transform:uppercase}
+.editor-body{flex:1;display:flex;min-height:0;overflow:hidden}
+.gutter{flex:none;width:56px;background:#f8fafc;border-right:1px solid var(--line-soft);color:#a8b4c6;text-align:right;padding:16px 10px 16px 0;font:12px/22px ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;overflow:hidden;user-select:none}
+#editor{flex:1;min-width:0;border:0;border-radius:0;box-shadow:none!important;padding:16px 20px;resize:none;outline:none;background:#fff;color:#1e293b;font:13px/22px ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;tab-size:4;white-space:pre;overflow:auto}
+.statusbar{height:42px;flex:none;display:flex;align-items:center;gap:16px;padding:0 16px;border-top:1px solid var(--line-soft);background:#fbfcfe;font-size:11.5px;color:var(--muted)}
 .statusbar .spacer{flex:1}
-.badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 8px;background:#f1f5f9;color:var(--muted);font-size:11px}
-.badge.dirty{background:var(--amber-soft);color:var(--amber)}
-.badge.clean{background:var(--green-soft);color:var(--green)}
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 9px;background:#f1f5f9;color:var(--muted);font-size:10.5px;font-weight:700}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.badge.dirty{background:var(--warning-soft);color:var(--warning)}
+.badge.clean{background:var(--success-soft);color:var(--success)}
 
-/* 弹窗 */
-.modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.42);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
-.modal{width:100%;max-width:520px;max-height:86vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(15,23,42,.22);overflow:hidden}
-.modal.wide{max-width:940px}
-.modal-head{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--line)}
-.modal-head h3{margin:0;font-size:15px}
-.modal-body{padding:18px;overflow:auto;font-size:13px}
-.modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 18px;border-top:1px solid var(--line);background:#fbfcfe}
+/* ---------- Modal ---------- */
+.modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.44);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;animation:fadeIn .18s ease}
+.modal{width:100%;max-width:540px;max-height:86vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid rgba(255,255,255,.6);border-radius:20px;box-shadow:var(--shadow-lg);overflow:hidden;animation:modalIn .26s var(--ease)}
+.modal.wide{max-width:960px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line)}
+.modal-head h3{margin:0;font-size:16px;letter-spacing:-.02em}
+.modal-body{padding:20px;overflow:auto;font-size:13px}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line);background:#fbfcfe}
 .modal .field{margin-bottom:14px}
-.modal textarea{width:100%;min-height:160px;resize:vertical;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+.modal textarea{width:100%;min-height:160px;resize:vertical;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}
 .modal .hint{margin:0}
-pre.output{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px;white-space:pre-wrap;word-break:break-all;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#334155;margin:0;max-height:45vh;overflow:auto}
-.check{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:8px;cursor:pointer}
-.check input{width:15px;height:15px;accent-color:var(--blue)}
+pre.output{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:13px 15px;white-space:pre-wrap;word-break:break-word;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;color:#334155;margin:0;max-height:45vh;overflow:auto}
+.check{display:flex;align-items:center;gap:9px;font-size:13px;margin-bottom:9px;cursor:pointer}
+.check input{width:16px;height:16px;accent-color:var(--primary)}
 
-/* 对比 */
-.diff-summary{display:flex;gap:8px;margin-bottom:12px}
-.stat{border-radius:8px;padding:6px 10px;font-size:12px;background:#f1f5f9;color:var(--muted)}
-.stat.add{background:var(--green-soft);color:var(--green)}
-.stat.del{background:var(--red-soft);color:var(--red)}
-.diff{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:52vh}
+/* ---------- Diff / list / logs / ports ---------- */
+.diff-summary{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.stat{border-radius:9px;padding:6px 11px;font-size:11.5px;font-weight:700;background:#f1f5f9;color:var(--muted)}
+.stat.add{background:var(--success-soft);color:var(--success)}
+.stat.del{background:var(--danger-soft);color:var(--danger)}
+.diff{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:52vh}
 .diff-col{background:#fff;min-width:0}
-.diff-head{position:sticky;top:0;background:#f8fafc;padding:6px 10px;font-size:11px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line)}
-.dl{display:flex;gap:9px;padding:1px 8px;font:11.5px/19px ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+.diff-head{position:sticky;top:0;background:#f8fafc;padding:8px 11px;font-size:11px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line)}
+.dl{display:flex;gap:9px;padding:1px 9px;font:11.5px/20px ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
 .dl .ln{width:28px;flex:none;text-align:right;color:#b2bdcc;user-select:none}
-.dl code{white-space:pre;font:inherit;color:#334155}
+.dl code{white-space:pre;font:inherit;color:#334155;background:transparent;border:0;padding:0}
 .dl.add{background:#ecfdf5}.dl.add code{color:#047857}
-.dl.del{background:#fef2f2}.dl.del code{color:#b91c1c}
-
-/* 列表 */
-.list-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:7px}
+.dl.del{background:#fff1f2}.dl.del code{color:#be123c}
+.list-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.list-row:hover{border-color:#c7d2e2;box-shadow:var(--shadow-sm)}
 .list-row .grow{flex:1;min-width:0}
-.list-row .name{font-size:12.5px;font-weight:600;font-family:ui-monospace,Consolas,monospace;word-break:break-all}
-.list-row .meta{font-size:11px;color:var(--faint)}
-.log-row{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:12px}
-.log-row time{color:var(--faint);font-family:ui-monospace,Consolas,monospace;font-size:11px;flex:none}
-.log-row .lv{font-weight:700;flex:none;width:38px}
-.lv.error{color:var(--red)}.lv.warn{color:var(--amber)}.lv.info{color:var(--blue)}
-
-/* 端口表 */
-.port-table{width:100%;border-collapse:collapse;font-size:12px}
-.port-table th,.port-table td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
-.port-table th{position:sticky;top:0;background:#f8fafc;color:var(--muted);font-size:11px;font-weight:600}
-.port-table td.p{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-weight:700;color:var(--blue-dark);font-size:13px}
+.list-row .name{font-size:12.5px;font-weight:700;font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+.list-row .meta{font-size:10.5px;color:var(--faint);margin-top:2px}
+.log-row{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line-soft);font-size:12px;align-items:baseline}
+.log-row time{color:var(--faint);font-family:ui-monospace,Consolas,monospace;font-size:10.5px;flex:none}
+.log-row .lv{font-weight:800;flex:none;width:42px;font-size:10px;letter-spacing:.04em}
+.lv.error{color:var(--danger)}.lv.warn{color:var(--warning)}.lv.info{color:var(--primary)}
+.port-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+.port-table th,.port-table td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+.port-table th{position:sticky;top:0;background:#f8fafc;color:var(--muted);font-size:10.5px;font-weight:800;letter-spacing:.04em;z-index:1}
+.port-table td.p{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-weight:800;color:var(--primary-600);font-size:13px}
 .port-table td.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted)}
-.port-table td.main{font-weight:600;color:var(--text)}
-.port-table tr:hover td{background:#fbfcfe}
-.port-tag{display:inline-block;border-radius:999px;padding:1px 7px;font-size:10px;font-weight:700;background:#eff6ff;color:var(--blue-dark)}
-.port-tag.udp{background:#f5f3ff;color:#6d28d9}
-.port-table .meta{display:block;font-size:10px;color:var(--faint);font-weight:400}
+.port-table td.main{font-weight:650;color:var(--text)}
+.port-table tbody tr:hover td{background:#f8fafc}
+.port-tag{display:inline-block;border-radius:999px;padding:2px 8px;font-size:9.5px;font-weight:800;letter-spacing:.04em;background:var(--primary-soft);color:var(--primary-600)}
+.port-tag.udp{background:#f5f3ff;color:#7c3aed}
+.port-table .meta{display:block;font-size:10px;color:var(--faint);font-weight:400;margin-top:2px}
 
-/* 提示 */
-#toastRoot{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:80}
-.toast{background:#1e293b;color:#fff;border-radius:9px;padding:10px 14px;font-size:12.5px;box-shadow:0 10px 30px rgba(15,23,42,.25);max-width:460px;white-space:pre-wrap;animation:slide .2s ease-out}
-.toast.success{background:#047857}.toast.error{background:#b91c1c}.toast.warn{background:#b45309}
-@keyframes slide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* ---------- Toast ---------- */
+#toastRoot{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:9px;z-index:80;max-width:min(460px,calc(100vw - 40px))}
+.toast{background:rgba(15,23,42,.94);color:#fff;border:1px solid rgba(255,255,255,.1);border-left:3px solid var(--cyan);border-radius:12px;padding:11px 15px;font-size:12.5px;box-shadow:0 18px 40px rgba(15,23,42,.28);backdrop-filter:blur(10px);white-space:pre-wrap;animation:toastIn .24s var(--ease)}
+.toast.success{border-left-color:#34d399}.toast.error{border-left-color:#fb7185}.toast.warn{border-left-color:#fbbf24}
 
-@media(max-width:900px){
-  .sidebar{width:240px;padding:12px}
-  .toolbar{padding:9px 10px}
-  .fileinfo{width:100%;margin-bottom:4px}
-  .statusbar{flex-wrap:wrap;gap:8px}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes modalIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes toastIn{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(5,150,105,.13)}50%{box-shadow:0 0 0 7px rgba(5,150,105,.05)}}
+
+@media(max-width:980px){
+  .login-shell{grid-template-columns:1fr}
+  .login-hero{min-height:340px}
+  .hero-features{grid-template-columns:1fr 1fr 1fr}
+  .sidebar{width:260px}
+  .main{padding:14px}
+  .workspace-head{align-items:stretch}
+  .fileinfo{width:100%}
 }
-@media(max-width:650px){
+@media(max-width:680px){
   .layout{flex-direction:column}
-  .sidebar{width:100%;max-height:38vh;border-right:0;border-bottom:1px solid var(--line)}
-  .diff{grid-template-columns:1fr}
+  .sidebar{width:100%;max-height:38vh;border-right:0;border-bottom:1px solid rgba(255,255,255,.08)}
   .topbar .chip{display:none}
+  .toolbar{border-radius:12px}
+  .tool-sep{display:none}
+  .diff{grid-template-columns:1fr}
+  .editor-wrap{min-height:360px}
+  .hero-features{grid-template-columns:1fr}
+  .login-panel{padding:20px}
+  .login-card{padding:26px}
+  .statusbar{flex-wrap:wrap;height:auto;padding:10px 14px;gap:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 </style>
 </head>
@@ -208,30 +270,53 @@ pre.output{background:#f8fafc;border:1px solid var(--line);border-radius:8px;pad
 </svg>
 
 <div id="loginView">
-  <div class="login-card">
-    <div class="brand"><div class="brand-mark">C</div><div><h1>Caddy 配置管理</h1><p>可视化编辑 · 验证 · 备份 · 重载</p></div></div>
-    <div class="field"><label for="loginToken">访问令牌</label><input id="loginToken" type="password" autocomplete="off" placeholder="请输入服务端启动时打印的令牌"></div>
-    <div class="err" id="loginErr"></div>
-    <button class="btn primary" id="loginBtn" style="width:100%;padding:10px">进入管理界面</button>
-    <p class="hint" style="margin-top:16px">令牌在服务端控制台首次启动时生成，保存在 <code>config.json</code> 中。</p>
+  <div class="login-shell">
+    <section class="login-hero">
+      <div class="brand brand-light"><div class="brand-mark">C</div><div><h1>Caddy 配置管理</h1><p>可视化编辑 · 验证 · 备份 · 重载</p></div></div>
+      <div class="hero-copy">
+        <span class="eyebrow">Caddy Control</span>
+        <h2>把服务器配置，<br>放回你的掌控里。</h2>
+        <p>一处编辑、验证和发布 Caddyfile。支持 systemd 与 Docker 两种部署方式，修改前后都有备份，出问题随时回滚。</p>
+        <div class="hero-features">
+          <div class="feature"><b>安全验证</b><span>写入前先跑语法检查</span></div>
+          <div class="feature"><b>两种环境</b><span>systemd / Docker 自动识别</span></div>
+          <div class="feature"><b>可回滚</b><span>每次变更自动留备份</span></div>
+        </div>
+      </div>
+      <div class="hero-foot">LIGHTWEIGHT · DEPENDENCY-FREE · OPEN SOURCE</div>
+    </section>
+    <section class="login-panel">
+      <div class="login-card">
+        <div class="login-kicker">SECURE ACCESS</div>
+        <h3>欢迎回来</h3>
+        <p class="hint" style="margin:0 0 24px">请输入服务端启动时生成的访问令牌。</p>
+        <div class="field"><label for="loginToken">访问令牌</label><input id="loginToken" type="password" autocomplete="off" placeholder="请输入访问令牌"></div>
+        <div class="err" id="loginErr"></div>
+        <button class="btn primary btn-block" id="loginBtn">进入管理界面</button>
+        <p class="hint" style="margin-top:18px">令牌保存在服务端的 <code>config.json</code> 中。</p>
+      </div>
+    </section>
   </div>
 </div>
 
 <div id="appView" hidden>
   <header class="topbar">
     <div class="brand"><div class="brand-mark">C</div><h1>Caddy 配置管理</h1></div>
+    <div class="topbar-divider"></div>
     <div class="chip"><i class="dot" id="runDot"></i><span id="runText">检测中</span></div>
-    <div class="chip" id="versionChip">版本 —</div>
+    <div class="chip subtle" id="versionChip">版本 —</div>
     <div class="spacer"></div>
-    <button class="btn ghost" id="logBtn"><svg class="ico"><use href="#i-list"/></svg>操作记录</button>
-    <button class="btn ghost" id="refreshBtn"><svg class="ico"><use href="#i-refresh"/></svg>刷新</button>
-    <button class="btn ghost" id="logoutBtn"><svg class="ico"><use href="#i-out"/></svg>退出</button>
+    <nav class="topbar-actions">
+      <button class="btn ghost" id="logBtn"><svg class="ico"><use href="#i-list"/></svg>操作记录</button>
+      <button class="btn ghost" id="refreshBtn"><svg class="ico"><use href="#i-refresh"/></svg>刷新</button>
+      <button class="btn ghost" id="logoutBtn"><svg class="ico"><use href="#i-out"/></svg>退出</button>
+    </nav>
   </header>
 
   <div class="layout">
     <aside class="sidebar">
       <section>
-        <div class="side-title"><span>运行环境</span><button id="settingsBtn">设置</button></div>
+        <div class="side-title"><span>运行环境</span><button class="link-btn" id="settingsBtn">设置</button></div>
         <div class="env-card">
           <select id="modeSelect" title="安装方式">
             <option value="auto">自动识别</option>
@@ -239,7 +324,7 @@ pre.output{background:#f8fafc;border:1px solid var(--line);border-radius:8px;pad
             <option value="docker">Docker 安装</option>
             <option value="demo" hidden>演示模式</option>
           </select>
-          <div style="height:8px"></div>
+          <div style="height:10px"></div>
           <div class="env-row"><span>配置文件</span><span id="envPath">—</span></div>
           <div class="env-row"><span>读取方式</span><span id="envSource">—</span></div>
           <div class="env-row"><span>服务状态</span><span id="envStatus">—</span></div>
@@ -249,7 +334,7 @@ pre.output{background:#f8fafc;border:1px solid var(--line);border-radius:8px;pad
       </section>
 
       <section>
-        <div class="side-title"><span>常用预设</span><button id="customPresetBtn"><svg class="ico" style="width:12px;height:12px"><use href="#i-plus"/></svg>自定义</button></div>
+        <div class="side-title"><span>常用预设</span><button class="link-btn" id="customPresetBtn"><svg class="ico" style="width:12px;height:12px"><use href="#i-plus"/></svg>自定义</button></div>
         <div class="preset-search"><svg class="ico"><use href="#i-search"/></svg><input id="presetSearch" placeholder="搜索预设名称 / 说明"></div>
         <div class="domain-row"><span>域名替换</span><input id="domainInput" placeholder="example.com"></div>
         <div id="presetList"></div>
@@ -257,32 +342,45 @@ pre.output{background:#f8fafc;border:1px solid var(--line);border-radius:8px;pad
     </aside>
 
     <main class="main">
-      <div class="toolbar">
-        <div class="fileinfo"><div class="p" id="pathInfo">尚未读取配置</div><div class="m" id="mtimeInfo">点击右侧「读取配置」加载服务器上的 Caddyfile</div></div>
-        <button class="btn" id="readBtn" title="重新读取服务器上的配置"><svg class="ico"><use href="#i-refresh"/></svg>读取</button>
-        <button class="btn" id="verifyBtn" title="不写入文件，只检查语法"><svg class="ico"><use href="#i-check"/></svg>验证</button>
-        <button class="btn" id="diffBtn" title="对比编辑器与服务器上的当前配置"><svg class="ico"><use href="#i-diff"/></svg>对比</button>
-        <div class="sep"></div>
-        <button class="btn primary" id="saveBtn"><svg class="ico"><use href="#i-save"/></svg>保存</button>
-        <button class="btn success" id="saveReloadBtn"><svg class="ico"><use href="#i-reload"/></svg>保存并重载</button>
-        <button class="btn" id="reloadBtn" title="不写入文件，仅重载当前配置">重载</button>
-        <button class="btn" id="restartBtn" title="重启 Caddy 服务/容器">重启</button>
-        <div class="sep"></div>
-        <button class="btn" id="hashBtn" title="生成 basic_auth 用的密码哈希"><svg class="ico"><use href="#i-key"/></svg>密码哈希</button>
-        <button class="btn" id="backupBtn" title="立即备份当前配置"><svg class="ico"><use href="#i-archive"/></svg>备份</button>
-        <button class="btn" id="historyBtn" title="查看并恢复历史备份"><svg class="ico"><use href="#i-clock"/></svg>历史</button>
-        <button class="btn" id="portsBtn" title="列出机器上正在监听的端口"><svg class="ico"><use href="#i-list"/></svg>端口</button>
-      </div>
-      <div class="editor-wrap">
-        <div class="gutter" id="gutter">1</div>
-        <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="点击「读取配置」加载 Caddyfile，或直接在下方粘贴内容…"></textarea>
-      </div>
-      <div class="statusbar">
-        <span id="dirtyInfo" class="badge clean">未修改</span>
-        <span id="lineInfo">1 行</span>
-        <span id="charInfo">0 字符</span>
-        <span class="spacer"></span>
-        <span>Caddyfile · 编辑器内按 Tab 缩进</span>
+      <div class="workspace">
+        <div class="workspace-head">
+          <div class="fileinfo"><div class="p" id="pathInfo">尚未读取配置</div><div class="m" id="mtimeInfo">点击「读取配置」加载服务器上的 Caddyfile</div></div>
+          <div class="toolbar" role="toolbar" aria-label="配置操作">
+            <div class="tool-group">
+              <button class="btn" id="readBtn" title="重新读取服务器上的配置"><svg class="ico"><use href="#i-refresh"/></svg>读取</button>
+              <button class="btn" id="verifyBtn" title="不写入文件，只检查语法"><svg class="ico"><use href="#i-check"/></svg>验证</button>
+              <button class="btn" id="diffBtn" title="对比编辑器与服务器上的当前配置"><svg class="ico"><use href="#i-diff"/></svg>对比</button>
+            </div>
+            <div class="tool-sep"></div>
+            <div class="tool-group">
+              <button class="btn primary" id="saveBtn"><svg class="ico"><use href="#i-save"/></svg>保存</button>
+              <button class="btn success" id="saveReloadBtn"><svg class="ico"><use href="#i-reload"/></svg>保存并重载</button>
+              <button class="btn" id="reloadBtn" title="不写入文件，仅重载当前配置">重载</button>
+              <button class="btn" id="restartBtn" title="重启 Caddy 服务/容器">重启</button>
+            </div>
+            <div class="tool-sep"></div>
+            <div class="tool-group">
+              <button class="btn" id="hashBtn" title="生成 basic_auth 用的密码哈希"><svg class="ico"><use href="#i-key"/></svg>密码哈希</button>
+              <button class="btn" id="backupBtn" title="立即备份当前配置"><svg class="ico"><use href="#i-archive"/></svg>备份</button>
+              <button class="btn" id="historyBtn" title="查看并恢复历史备份"><svg class="ico"><use href="#i-clock"/></svg>历史</button>
+              <button class="btn" id="portsBtn" title="列出机器上正在监听的端口"><svg class="ico"><use href="#i-list"/></svg>端口</button>
+            </div>
+          </div>
+        </div>
+        <div class="editor-wrap">
+          <div class="editor-topbar"><span class="editor-tab"><i></i>Caddyfile</span><span class="editor-tag">caddyfile</span></div>
+          <div class="editor-body">
+            <div class="gutter" id="gutter">1</div>
+            <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="点击「读取配置」加载 Caddyfile，或直接在下方粘贴内容…"></textarea>
+          </div>
+          <div class="statusbar">
+            <span id="dirtyInfo" class="badge clean">未修改</span>
+            <span id="lineInfo">1 行</span>
+            <span id="charInfo">0 字符</span>
+            <span class="spacer"></span>
+            <span>Caddyfile · 编辑器内按 Tab 缩进</span>
+          </div>
+        </div>
       </div>
     </main>
   </div>
