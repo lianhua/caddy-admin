@@ -1,0 +1,21 @@
+services:
+  caddy-admin:
+    build: .
+    image: caddy-admin:local
+    container_name: caddy-admin
+    ports:
+      - "8760:8760"
+    environment:
+      CADDY_ADMIN_PORT: "8760"
+      TZ: Asia/Shanghai
+    volumes:
+      # config.json 和 backups 持久化
+      - ./data:/app/data
+      # 管理 Docker 版 Caddy 需要
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 管理 systemd 版 Caddy 时，把下面这行的注释去掉（把宿主机根目录挂进 /host）
+      # - /:/host:rw
+    # 管理 systemd 版 Caddy 时，下面两行也要去掉注释
+    # pid: host
+    # privileged: true
+    restart: unless-stopped
