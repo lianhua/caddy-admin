@@ -7,12 +7,12 @@
 <style>
 /* finesse · register=product · A=graphite+cyan/orange · B=fixed-ui-scale · C=sidebar-editor · D=css-feedback · E=terminal-graphite · SOUL=6 SPECTACLE=2 DENSITY=7 */
 :root{
-  /* substrate — graphite, tinted toward the cyan accent */
-  --bg:#0b0f11; --surface:#12181b; --surface-2:#192126;
-  --line:rgba(190,224,232,.075); --line-soft:rgba(190,224,232,.045);
-  --line-strong:rgba(190,224,232,.14);
+  /* substrate — lighter slate graphite, still tinted toward the cyan accent */
+  --bg:#151c20; --surface:#1d262b; --surface-2:#263138;
+  --line:rgba(200,225,232,.1); --line-soft:rgba(200,225,232,.06);
+  --line-strong:rgba(200,225,232,.18);
   /* ink */
-  --text:#edf4f5; --muted:#a9b9be; --faint:#78898f;
+  --text:#f0f6f7; --muted:#b4c4c9; --faint:#8a9ca2;
   /* brand — cyan; fills take near-black text */
   --primary:#3ad2cb; --primary-600:#2bb9b3; --primary-soft:rgba(58,210,203,.13);
   --primary-border:rgba(58,210,203,.3); --primary-border-soft:rgba(58,210,203,.22); --primary-border-strong:rgba(58,210,203,.48);
@@ -25,7 +25,7 @@
   --danger:#ff6b5a; --danger-soft:rgba(255,107,90,.12); --red:#ff6b5a;
   --warning:#f59e42; --warning-soft:rgba(245,158,66,.13);
   /* rail */
-  --sidebar:#090d0f; --sidebar-2:#0e1416;
+  --sidebar:#11181c; --sidebar-2:#182226;
   --radius-sm:10px; --radius:16px; --radius-lg:22px;
   --shadow-sm:0 1px 2px rgba(0,0,0,.35);
   --shadow:0 2px 4px rgba(0,0,0,.3),0 14px 34px rgba(0,0,0,.26);
@@ -33,8 +33,8 @@
   --ease:cubic-bezier(.2,0,0,1);
   --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
   /* derived surfaces — kept in root so no raw hex leaks into components */
-  --surface-3:#222c31; --success-600:#63d7b4; --gutter-ink:#74888e; --toast-bg:#121a1e;
-  --login-1:#0b0f11; --login-2:#111c1e; --login-3:#090d0f;
+  --surface-3:#313e45; --success-600:#63d7b4; --gutter-ink:#8fa2a8; --toast-bg:#202a2f;
+  --login-1:#151c20; --login-2:#1d2b30; --login-3:#10171a;
 }
 *,*::before,*::after{box-sizing:border-box}
 html,body{height:100%}
@@ -53,7 +53,7 @@ code{font-family:var(--mono);font-size:.92em;background:var(--surface-2);border:
 /* ---------- Login ---------- */
 #loginView{min-height:100vh;background:var(--bg)}
 .login-shell{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(420px,.95fr)}
-.login-hero{position:relative;overflow:hidden;padding:clamp(32px,5vw,64px);color:var(--text);display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(circle at 18% 12%,rgba(58,210,203,.1),transparent 42%),radial-gradient(circle at 86% 86%,rgba(245,158,66,.055),transparent 45%),linear-gradient(150deg,var(--login-1) 0%,var(--login-2) 58%,var(--login-3) 100%)}
+.login-hero{position:relative;overflow:hidden;padding:clamp(32px,5vw,64px);color:var(--text);display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(circle at 18% 12%,rgba(58,210,203,.12),transparent 42%),radial-gradient(circle at 86% 86%,rgba(245,158,66,.07),transparent 45%),linear-gradient(150deg,var(--login-1) 0%,var(--login-2) 58%,var(--login-3) 100%)}
 .login-hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(to bottom,rgba(0,0,0,.85),transparent);pointer-events:none}
 .login-hero::after{content:"";position:absolute;width:440px;height:440px;border-radius:50%;border:1px solid var(--line);right:-130px;top:-150px;box-shadow:0 0 0 70px rgba(255,255,255,.018),0 0 0 140px rgba(255,255,255,.012)}
 .brand{display:flex;align-items:center;gap:12px}
@@ -73,7 +73,7 @@ code{font-family:var(--mono);font-size:.92em;background:var(--surface-2);border:
 .feature b{display:block;font-size:13px;color:var(--text)}
 .feature span{display:block;margin-top:3px;font-size:11px;color:var(--faint)}
 .hero-foot{position:relative;z-index:1;font-size:10.5px;color:var(--faint);letter-spacing:.08em}
-.login-panel{display:flex;align-items:center;justify-content:center;padding:32px;background:radial-gradient(700px 420px at 90% 0%,rgba(58,210,203,.05),transparent 62%)}
+.login-panel{display:flex;align-items:center;justify-content:center;padding:32px;background:radial-gradient(700px 420px at 90% 0%,rgba(58,210,203,.06),transparent 62%)}
 .login-card{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow-lg);padding:36px;animation:modalIn .35s var(--ease)}
 .login-kicker{font-size:10px;font-weight:800;letter-spacing:.2em;color:var(--primary);margin-bottom:10px}
 .login-card h3{margin:0 0 6px;font-size:24px;letter-spacing:-.03em}
@@ -108,7 +108,7 @@ input::placeholder,textarea::placeholder{color:var(--faint)}
 
 /* ---------- App shell ---------- */
 #appView{height:100vh;display:flex;flex-direction:column;overflow:hidden}
-.topbar{height:60px;flex:none;display:flex;align-items:center;gap:14px;padding:0 20px;background:rgba(11,15,17,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);z-index:10}
+.topbar{height:60px;flex:none;display:flex;align-items:center;gap:14px;padding:0 20px;background:rgba(21,28,32,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);z-index:10}
 .topbar .brand{margin:0;gap:10px}
 .topbar .brand-mark{width:32px;height:32px;border-radius:9px;font-size:14px}
 .topbar .brand h1{font-size:14.5px}
@@ -163,7 +163,7 @@ select option{background:var(--surface);color:var(--text)}
 .empty{font-size:12px;color:var(--faint);padding:10px 2px}
 
 /* ---------- Workspace ---------- */
-.main{flex:1;min-width:0;overflow:auto;padding:20px;background:radial-gradient(1000px 520px at 92% -12%,rgba(58,210,203,.045),transparent 62%),var(--bg)}
+.main{flex:1;min-width:0;overflow:auto;padding:20px;background:radial-gradient(1000px 520px at 92% -12%,rgba(58,210,203,.06),transparent 62%),var(--bg)}
 .workspace{max-width:1240px;height:100%;min-height:0;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 .workspace-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .fileinfo{display:flex;flex-direction:column;min-width:0;margin-right:auto}
@@ -235,6 +235,13 @@ pre.output{background:var(--surface-2);border:1px solid var(--line);border-radiu
 .port-table tbody tr:hover td{background:var(--surface-2)}
 .port-tag{display:inline-block;border-radius:999px;padding:2px 8px;font-size:9.5px;font-weight:800;letter-spacing:.04em;background:var(--primary-soft);color:var(--primary)}
 .port-tag.udp{background:var(--accent-soft);color:var(--accent)}
+.port-state{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 8px;font-size:9.5px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
+.port-state::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.port-state.yes{background:var(--success-soft);color:var(--success)}
+.port-state.no{background:var(--surface-2);color:var(--faint)}
+.port-copy-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid transparent;background:transparent;color:var(--faint);border-radius:7px;transition:background .15s,border-color .15s,color .15s}
+.port-copy-btn:hover{background:var(--surface-2);border-color:var(--line);color:var(--primary)}
+.port-copy-btn .ico{width:14px;height:14px}
 .port-table .meta{display:block;font-size:10px;color:var(--faint);font-weight:400;margin-top:2px}
 
 /* ---------- Toast ---------- */
@@ -420,6 +427,30 @@ pre.output{background:var(--surface-2);border:1px solid var(--line);border-radiu
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ico = name => `<svg class="ico"><use href="#i-${name}"/></svg>`;
+
+// 从当前编辑器里的 Caddyfile 提取站点地址端口，用于端口列表标记「已配置」
+function caddyConfiguredPorts() {
+  const out = new Set();
+  ($('editor')?.value || '').split('\n').forEach(raw => {
+    let line = raw.replace(/#.*$/, '').trim();
+    if (!line || line === '{' || line === '}') return;
+    const globalPort = line.match(/^(?:http_port|https_port)\s+(\d{1,5})$/);
+    if (globalPort) { out.add(globalPort[1]); return; }
+    if (line.endsWith('{')) line = line.slice(0, -1).trim();
+    else if (/\s/.test(line)) return;
+    if (!line || line.startsWith('(') || /[{}]/.test(line)) return;
+    line.split(',').forEach(part => {
+      const addr = part.trim();
+      if (!addr) return;
+      const m = addr.match(/:(\d{1,5})$/);
+      if (m) { out.add(m[1]); return; }
+      if (/^https:\/\//i.test(addr)) out.add('443');
+      else if (/^http:\/\//i.test(addr)) out.add('80');
+      else if (/^[\w*.-]+$/.test(addr)) { out.add('80'); out.add('443'); }
+    });
+  });
+  return out;
+}
 
 let token = localStorage.getItem('caddy_admin_token') || '';
 let status = null;
@@ -865,15 +896,17 @@ $('portsBtn').addEventListener('click', () => {
     try {
       const r = await api('ports?mode=' + encodeURIComponent(status.mode || 'auto'));
       const list = r.ports || [];
-      let html = '<div class="hint" style="margin:0 0 12px">来源：' + esc(r.source || '—') + ' · 共 ' + list.length + ' 条' + (r.hint ? ' · ' + esc(r.hint) : '') + '</div>';
+      const configured = caddyConfiguredPorts();
+      let html = '<div class="hint" style="margin:0 0 12px">来源：' + esc(r.source || '—') + ' · 共 ' + list.length + ' 条' + (r.hint ? ' · ' + esc(r.hint) : '') + ' · 已配置 = Caddyfile 站点地址 / http_port / https_port 中的端口（域名默认 80/443）</div>';
       if (!r.ok || !list.length) {
         html += '<p class="hint" style="margin:0">' + esc(r.error || '没有发现监听中的端口。') + '</p>';
       } else {
-        html += '<table class="port-table"><thead><tr><th>协议</th><th>监听地址</th><th>端口</th><th>进程 / 容器</th><th>PID</th><th>目标 / 状态</th></tr></thead><tbody>';
+        html += '<table class="port-table"><thead><tr><th>协议</th><th>监听地址</th><th>端口</th><th>进程 / 容器</th><th>PID</th><th>目标 / 状态</th><th>Caddy 配置</th><th>复制</th></tr></thead><tbody>';
         html += list.map(p => {
           const extra = [];
           if (p.target) extra.push(esc(p.target));
           if (p.state) extra.push(esc(p.state));
+          const isConfigured = configured.has(String(p.port));
           return '<tr>' +
             '<td><span class="port-tag' + (p.proto === 'UDP' ? ' udp' : '') + '">' + esc(p.proto) + '</span></td>' +
             '<td class="mono">' + esc(p.addr || '-') + '</td>' +
@@ -881,11 +914,25 @@ $('portsBtn').addEventListener('click', () => {
             '<td class="main">' + esc(p.process || p.container || '-') + (p.image ? '<span class="meta">' + esc(p.image) + '</span>' : '') + '</td>' +
             '<td class="mono">' + esc(p.pids || '-') + '</td>' +
             '<td class="mono">' + (extra.join(' / ') || '-') + '</td>' +
+            '<td><span class="port-state ' + (isConfigured ? 'yes' : 'no') + '">' + (isConfigured ? '已配置' : '未配置') + '</span></td>' +
+            '<td><button class="port-copy-btn" type="button" data-port="' + esc(String(p.port)) + '" title="复制端口">' + ico('copy') + '</button></td>' +
           '</tr>';
         }).join('');
         html += '</tbody></table>';
       }
       body.innerHTML = html;
+      body.querySelectorAll('.port-copy-btn').forEach(btn => btn.addEventListener('click', async () => {
+        const v = btn.getAttribute('data-port') || '';
+        try { await navigator.clipboard.writeText(v); toast('已复制端口 ' + v, 'success'); }
+        catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = v; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); toast('已复制端口 ' + v, 'success'); }
+          catch (e) { toast('复制失败，请手动复制', 'warn'); }
+          ta.remove();
+        }
+      }));
     } catch (e) {
       body.innerHTML = '<p class="hint" style="margin:0;color:var(--red)">读取失败：' + esc(e.message) + '</p>';
     }
