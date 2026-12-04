@@ -155,6 +155,18 @@ pre.output{background:#f8fafc;border:1px solid var(--line);border-radius:8px;pad
 .log-row .lv{font-weight:700;flex:none;width:38px}
 .lv.error{color:var(--red)}.lv.warn{color:var(--amber)}.lv.info{color:var(--blue)}
 
+/* 端口表 */
+.port-table{width:100%;border-collapse:collapse;font-size:12px}
+.port-table th,.port-table td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+.port-table th{position:sticky;top:0;background:#f8fafc;color:var(--muted);font-size:11px;font-weight:600}
+.port-table td.p{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-weight:700;color:var(--blue-dark);font-size:13px}
+.port-table td.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted)}
+.port-table td.main{font-weight:600;color:var(--text)}
+.port-table tr:hover td{background:#fbfcfe}
+.port-tag{display:inline-block;border-radius:999px;padding:1px 7px;font-size:10px;font-weight:700;background:#eff6ff;color:var(--blue-dark)}
+.port-tag.udp{background:#f5f3ff;color:#6d28d9}
+.port-table .meta{display:block;font-size:10px;color:var(--faint);font-weight:400}
+
 /* 提示 */
 #toastRoot{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:80}
 .toast{background:#1e293b;color:#fff;border-radius:9px;padding:10px 14px;font-size:12.5px;box-shadow:0 10px 30px rgba(15,23,42,.25);max-width:460px;white-space:pre-wrap;animation:slide .2s ease-out}
@@ -259,6 +271,7 @@ pre.output{background:#f8fafc;border:1px solid var(--line);border-radius:8px;pad
         <button class="btn" id="hashBtn" title="生成 basic_auth 用的密码哈希"><svg class="ico"><use href="#i-key"/></svg>密码哈希</button>
         <button class="btn" id="backupBtn" title="立即备份当前配置"><svg class="ico"><use href="#i-archive"/></svg>备份</button>
         <button class="btn" id="historyBtn" title="查看并恢复历史备份"><svg class="ico"><use href="#i-clock"/></svg>历史</button>
+        <button class="btn" id="portsBtn" title="列出机器上正在监听的端口"><svg class="ico"><use href="#i-list"/></svg>端口</button>
       </div>
       <div class="editor-wrap">
         <div class="gutter" id="gutter">1</div>
@@ -719,6 +732,43 @@ $('hashBtn').addEventListener('click', () => {
     try { await navigator.clipboard.writeText(v); toast('已复制', 'success'); }
     catch (_) { m.querySelector('#hpOut').select(); document.execCommand('copy'); toast('已复制', 'success'); }
   });
+});
+
+$('portsBtn').addEventListener('click', () => {
+  const m = openModal('端口监听', '<p class="hint" style="margin:0">读取中…</p>', `<button class="btn" data-close>关闭</button><button class="btn soft" id="portsRefresh">刷新</button>`, true);
+  const body = m.querySelector('.modal-body');
+  async function load() {
+    body.innerHTML = '<p class="hint" style="margin:0">读取中…</p>';
+    try {
+      const r = await api('ports?mode=' + encodeURIComponent(status.mode || 'auto'));
+      const list = r.ports || [];
+      let html = '<div class="hint" style="margin:0 0 12px">来源：' + esc(r.source || '—') + ' · 共 ' + list.length + ' 条' + (r.hint ? ' · ' + esc(r.hint) : '') + '</div>';
+      if (!r.ok || !list.length) {
+        html += '<p class="hint" style="margin:0">' + esc(r.error || '没有发现监听中的端口。') + '</p>';
+      } else {
+        html += '<table class="port-table"><thead><tr><th>协议</th><th>监听地址</th><th>端口</th><th>进程 / 容器</th><th>PID</th><th>目标 / 状态</th></tr></thead><tbody>';
+        html += list.map(p => {
+          const extra = [];
+          if (p.target) extra.push(esc(p.target));
+          if (p.state) extra.push(esc(p.state));
+          return '<tr>' +
+            '<td><span class="port-tag' + (p.proto === 'UDP' ? ' udp' : '') + '">' + esc(p.proto) + '</span></td>' +
+            '<td class="mono">' + esc(p.addr || '-') + '</td>' +
+            '<td class="p">' + esc(String(p.port)) + '</td>' +
+            '<td class="main">' + esc(p.process || p.container || '-') + (p.image ? '<span class="meta">' + esc(p.image) + '</span>' : '') + '</td>' +
+            '<td class="mono">' + esc(p.pids || '-') + '</td>' +
+            '<td class="mono">' + (extra.join(' / ') || '-') + '</td>' +
+          '</tr>';
+        }).join('');
+        html += '</tbody></table>';
+      }
+      body.innerHTML = html;
+    } catch (e) {
+      body.innerHTML = '<p class="hint" style="margin:0;color:var(--red)">读取失败：' + esc(e.message) + '</p>';
+    }
+  }
+  m.querySelector('#portsRefresh').addEventListener('click', load);
+  load();
 });
 
 $('logBtn').addEventListener('click', async () => {
